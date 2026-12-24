@@ -50,4 +50,7 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ inputs.name }}" assets/* --target "$GITHUB_SHA" --title "Dataset: Kelantan floods, 2024 to 2026" --notes-file .github/dataset-notes.md
+        run: |
+          gh release create "${{ inputs.name }}" assets/* --target "$GITHUB_SHA" \
+            --title "Dataset: Kelantan floods, 2024 to 2026" \
+            --notes-file .github/dataset-notes.md
