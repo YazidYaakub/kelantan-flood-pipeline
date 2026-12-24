@@ -1,0 +1,53 @@
+name: Publish the dataset
+
+# Attaches a full run's outputs to a release, if they are the ones the page shows.
+# Started by hand. It fails if the release already exists.
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the full run
+        required: true
+      name:
+        description: Name of the release, such as dataset-v1
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Check and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: results
+          path: run
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: places
+          path: run/overture
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: The files must be those of the published results
+        run: cmp run/results.json results/results.json
+      - name: Pack
+        run: |
+          mkdir assets
+          cp run/training_dataset.parquet run/training_dataset.json run/results.json assets/
+          tar -C run -czf assets/flood-maps.tar.gz flood_map
+          tar -C run -czf assets/reached.tar.gz flood_area reached_buildings reached_roads
+          tar -C run/overture -cf assets/overture-kelantan.tar .
+          ls -lh assets
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.name }}" assets/* --target "$GITHUB_SHA" --title "Dataset: Kelantan floods, 2024 to 2026" --notes-file .github/dataset-notes.md

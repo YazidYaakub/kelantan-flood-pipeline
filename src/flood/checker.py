@@ -4,9 +4,8 @@ import json
 import sys
 from pathlib import Path
 
-from flood.area import CELL
-
 VERSION = 1
+CELLS_PER_HECTARE = 100
 
 
 def check(results: dict) -> list[str]:
@@ -51,10 +50,9 @@ def _pass(p: dict, results: dict) -> list[str]:
             f"districts add up to {by_district:.0f} ha flooded, the map says {flooded:.0f}"
         )
     if (cells := results["cells"].get(p["day"])) and not p["partial"]:
-        per_hectare = 10_000 / CELL**2
-        if cells["flooded"] != round(flooded * per_hectare):
+        if cells["flooded"] != round(flooded * CELLS_PER_HECTARE):
             problems.append("the matched cells and the flood map disagree on what was flooded")
-        if cells["rows"] != round((flooded + p["hectares"]["dry"]) * per_hectare):
+        if cells["rows"] != round((flooded + p["hectares"]["dry"]) * CELLS_PER_HECTARE):
             problems.append("some judged cells were lost or repeated when matching")
     return problems
 
