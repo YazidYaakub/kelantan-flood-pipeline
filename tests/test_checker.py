@@ -40,6 +40,16 @@ def test_a_good_file_passes():
     assert checker.check(GOOD) == []
 
 
+def test_a_january_pass_is_compared_with_the_autumn_before():
+    results = copy.deepcopy(GOOD)
+    results["passes"].append({**one_pass("2027-01-13", "ccc"), "dry_days": ["2026-09-01"]})
+    results["cells"]["2027-01-13"] = {"rows": 10_000, "flooded": 6_000, "without_rain": 0}
+    results["dataset"]["made_from"]["2027-01-13"] = "ccc"
+    assert checker.check(results) == []
+    results["passes"][-1]["dry_days"] = ["2025-09-01"]
+    assert "dry image" in checker.check(results)[0]
+
+
 def spoil(path, value):
     def change(results):
         *parents, last = path

@@ -9,8 +9,10 @@ import duckdb
 from flood import cells, rain
 from flood.area import CELL, Area
 from flood.pipeline import summaries
+from flood.season import RUNS_INTO
 
-TEST_YEAR = 2026
+TEST_MONSOON = 2026
+MONSOON = f"(year(day) - if(month(day) <= {RUNS_INTO}, 1, 0))"
 HIGHEST = 2**63  # half the range of a hash, exactly representable
 FACTS = ("height", "slope", "river_metres", "land_cover", "rain_3_days", "rain_30_days")
 
@@ -34,7 +36,7 @@ def build(area: Area, out: Path, per_class: int) -> dict:
         FROM (
             SELECT *, least({per_class}, min(there) OVER (PARTITION BY split)) AS take
             FROM (
-                SELECT if(year(day) = {TEST_YEAR}, 'test', 'train') AS split, flooded,
+                SELECT if({MONSOON} = {TEST_MONSOON}, 'test', 'train') AS split, flooded,
                     count(*) AS there
                 FROM usable GROUP BY ALL))""")
     db.execute(f"""
@@ -43,7 +45,7 @@ def build(area: Area, out: Path, per_class: int) -> dict:
                 ST_Transform(ST_Point({area.left} + (col + 0.5) * {CELL},
                     {area.top} - ("row" + 0.5) * {CELL}), '{area.crs}', 'OGC:CRS84') AS geometry
             FROM (
-                SELECT *, if(year(day) = {TEST_YEAR}, 'test', 'train') AS split,
+                SELECT *, if({MONSOON} = {TEST_MONSOON}, 'test', 'train') AS split,
                     hash(day, "row", col) // 2 AS lot
                 FROM usable)
             -- Most rows can be passed over at once, instead of sorting billions of them.

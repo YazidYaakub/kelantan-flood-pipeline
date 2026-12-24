@@ -20,7 +20,7 @@ def result(tmp_path_factory):
     folder = tmp_path_factory.mktemp("planted")
     out = folder / "out"
     inputs = planted.inputs(folder / "in")
-    assert len(pipeline.refresh(planted.AREA, inputs, out, DATABASE)) == 3
+    assert len(pipeline.refresh(planted.AREA, inputs, out, DATABASE)) == 4
     summary = pipeline.summaries(out)["2024-11-29"]
     with rasterio.open(out / "flood_map" / "2024-11-29.tif") as f:
         summary["out"], summary["inputs"] = out, inputs
@@ -167,7 +167,37 @@ def test_a_partial_pass_is_marked_and_gives_no_rows(result, rows):
     passes = pipeline.summaries(summary["out"])
     assert [day for day, p in passes.items() if p["partial"]] == ["2024-12-04"]
     counts, _ = rows
-    assert list(counts) == ["2024-11-29", "2024-12-05"]
+    assert list(counts) == ["2024-11-29", "2024-12-05", "2025-01-10"]
+
+
+def test_a_january_pass_belongs_to_the_monsoon_of_the_year_before(result):
+    summary, _, _, _ = result
+    november, january = (
+        pipeline.summaries(summary["out"])[day] for day in ("2024-11-29", "2025-01-10")
+    )
+    assert january["monsoon"] == november["monsoon"] == 2024
+    assert january["dry_days"] == november["dry_days"]
+    assert january["hectares"] == november["hectares"]
+
+
+def test_a_summary_says_what_it_took_to_make(result):
+    summary, _, _, _ = result
+    assert (summary["images"], summary["dry_images"]) == (1, 4)
+    assert summary["seconds"]["map"] > 0 and summary["seconds"]["reached"] > 0
+
+
+def test_only_new_or_corrected_passes_need_their_images(result):
+    summary, _, _, _ = result
+    images, out = summary["inputs"].images, summary["out"]
+    assert pipeline.outdated(images, out) == []
+    renewed = [replace(i, version="new") if i.name == "dry-north-1" else i for i in images]
+    assert [str(day) for day in pipeline.outdated(renewed, out)] == ["2024-12-04"]
+    assert [str(day) for day in pipeline.outdated(images, out / "empty")] == [
+        "2024-11-29",
+        "2024-12-04",
+        "2024-12-05",
+        "2025-01-10",
+    ]
 
 
 def test_loading_the_same_images_again_changes_nothing(result):
