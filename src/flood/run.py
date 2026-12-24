@@ -10,6 +10,7 @@ from scipy import ndimage
 
 from flood import raster
 from flood.area import CELL, Area
+from flood.reached import Places, reached
 
 DRY, FLOODED, PERMANENT_WATER, UNKNOWN = 0, 1, 2, 255
 
@@ -50,9 +51,10 @@ class Inputs:
     land_cover: list[str]
     water_seen: list[str]
     reference: Reference
+    places: Places
 
 
-def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
+def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
     after = [i for i in inputs.images if i.day == day]
     direction = after[0].direction
     dry_days = sorted(
@@ -89,6 +91,7 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
         "covered": float(seen.mean()),
         "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
         "agreement": agreement(area, result, inputs.reference),
+        **reached(area, result == FLOODED, inputs.places, str(day), out, database),
     }
 
 

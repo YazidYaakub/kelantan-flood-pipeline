@@ -1,5 +1,8 @@
 """A whole run on the Planted flood."""
 
+import os
+
+import duckdb
 import numpy as np
 import planted
 import pytest
@@ -7,13 +10,16 @@ import rasterio
 
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, run
 
+DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
+
 
 @pytest.fixture(scope="module")
 def result(tmp_path_factory):
     folder = tmp_path_factory.mktemp("planted")
     out = folder / "out"
-    summary = run(planted.AREA, planted.inputs(folder / "in"), planted.FLOOD_DAY, out)
+    summary = run(planted.AREA, planted.inputs(folder / "in"), planted.FLOOD_DAY, out, DATABASE)
     with rasterio.open(out / "flood_map" / "2024-11-29.tif") as f:
+        summary["out"] = out
         return summary, f.read(1), f.profile, f.tags(ns="IMAGE_STRUCTURE")
 
 
@@ -89,3 +95,28 @@ def test_ground_hidden_by_trees_or_buildings_is_unknown_not_dry(result, hidden):
 def test_a_newly_planted_field_is_dry(result):
     _, found, _, _ = result
     assert (found[planted.PADDY] == DRY).all()
+
+
+def test_buildings_within_20_metres_of_the_water_are_reached(result):
+    summary, _, _, _ = result
+    file = summary["out"] / "reached_buildings" / "2024-11-29.parquet"
+    rows = duckdb.sql(f"SELECT id, district FROM '{file}' ORDER BY id").fetchall()
+    assert rows == [("15 metres away", "East"), ("in the water", "West")]
+    assert summary["districts"]["West"]["buildings"] == 1
+    assert summary["districts"]["East"]["buildings"] == 1
+
+
+def test_road_and_flood_are_split_by_district(result):
+    summary, _, _, _ = result
+    west, east = summary["districts"]["West"], summary["districts"]["East"]
+    # The road is in the water for 200 m in the west and 300 m in the east, plus 20 m each side.
+    assert west["road_km"] == pytest.approx(0.22, abs=0.001)
+    assert east["road_km"] == pytest.approx(0.32, abs=0.001)
+    assert west["flooded_hectares"] == pytest.approx(8, abs=0.1)
+    assert east["flooded_hectares"] == pytest.approx(12, abs=0.1)
+
+
+def test_a_second_engine_counts_the_same(result):
+    summary, _, _, _ = result
+    assert summary["recount"]["buildings"] == 2
+    assert summary["recount"]["road_km"] == pytest.approx(0.54, abs=0.002)

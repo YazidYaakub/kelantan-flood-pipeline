@@ -1,0 +1,15 @@
+name: kelantan-flood
+
+services:
+  db:
+    image: imresamu/postgis:17-3.5 # the PostGIS image, also built for Apple and other ARM machines
+    environment:
+      POSTGRES_PASSWORD: local-only
+      POSTGRES_DB: flood
+    ports: ["127.0.0.1:5434:5432"]
+    tmpfs: /var/lib/postgresql/data # nothing here needs keeping: it is rebuilt from files
+    healthcheck:
+      test: pg_isready -U postgres -d flood -h 127.0.0.1
+      interval: 2s
+      timeout: 3s
+      retries: 30

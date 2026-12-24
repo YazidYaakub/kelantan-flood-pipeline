@@ -7,12 +7,13 @@ not worked out by the pipeline.
 from datetime import date
 from pathlib import Path
 
+import duckdb
 import numpy as np
 import rasterio
 from affine import Affine
 
 from flood.area import Area
-from flood.run import Image, Inputs, Reference
+from flood.run import Image, Inputs, Places, Reference
 
 SIZE = 120
 AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE)
@@ -119,6 +120,7 @@ def inputs(folder: Path) -> Inputs:
     excluded = np.zeros((SIZE, SIZE), "uint8")
     excluded[REFERENCE_EXCLUDED] = 1
     return Inputs(
+        places=places(folder),
         reference=Reference(
             flooded=[write(folder / "reference.tif", reference, nodata=255)],
             excluded=[write(folder / "excluded.tif", excluded, nodata=255)],
@@ -131,4 +133,50 @@ def inputs(folder: Path) -> Inputs:
         ],
         land_cover=[write(folder / "land.tif", land)],
         water_seen=[write(folder / "water.tif", water_seen)],
+    )
+
+
+def places(folder: Path) -> Places:
+    """Two districts, a few buildings and a road, placed by hand around the Planted flood.
+
+    The flood lies between 300 and 800 metres east of the corner, and 200 and 600 south of it.
+    """
+    east, south = AREA.left, AREA.top
+
+    def box(x, y, size=10):
+        x, y = east + x, south - y
+        return f"POLYGON(({x} {y},{x + size} {y},{x + size} {y - size},{x} {y - size},{x} {y}))"
+
+    def rectangle(x1, x2):
+        x1, x2, y = east + x1, east + x2, south
+        return f"POLYGON(({x1} {y},{x2} {y},{x2} {y - 1200},{x1} {y - 1200},{x1} {y}))"
+
+    def save(name, rows):
+        file = folder / f"{name}.parquet"
+        db = duckdb.connect()
+        db.execute("INSTALL spatial; LOAD spatial; SET geometry_always_xy = true")
+        db.execute("CREATE TABLE t (id VARCHAR, class VARCHAR, name VARCHAR, wkt VARCHAR)")
+        db.executemany("INSERT INTO t VALUES (?, ?, ?, ?)", rows)
+        db.execute(
+            f"""COPY (SELECT id, class, name, ST_Transform(ST_GeomFromText(wkt), '{AREA.crs}',
+            'OGC:CRS84') AS geometry FROM t) TO '{file}' (FORMAT parquet)"""
+        )
+        return str(file)
+
+    road = f"LINESTRING({east} {south - 400},{east + 1200} {south - 400})"
+    return Places(
+        districts=save(
+            "districts",
+            [(None, None, "West", rectangle(0, 500)), (None, None, "East", rectangle(500, 1200))],
+        ),
+        buildings=save(
+            "buildings",
+            [
+                ("in the water", None, None, box(400, 300)),
+                ("15 metres away", None, None, box(815, 400)),
+                ("25 metres away", None, None, box(825, 430)),
+                ("far away", None, None, box(100, 1000)),
+            ],
+        ),
+        roads=save("roads", [("through the flood", "primary", None, road)]),
     )

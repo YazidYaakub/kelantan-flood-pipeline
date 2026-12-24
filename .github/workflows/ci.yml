@@ -26,5 +26,7 @@ jobs:
         run: uv sync --locked
       - name: Lint
         run: make lint
+      - name: Database
+        run: make db
       - name: Tests
         run: make test

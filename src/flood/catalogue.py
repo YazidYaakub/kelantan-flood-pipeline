@@ -11,6 +11,8 @@ from rasterio.warp import transform_bounds
 
 from flood import raster
 from flood.area import CELL, Area
+from flood.overture import RELEASE
+from flood.reached import Places
 from flood.run import DRY_SEASON, Image, Inputs, Reference
 
 API = "https://planetarycomputer.microsoft.com/api"
@@ -37,6 +39,7 @@ def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
     with ThreadPoolExecutor(6) as pool:
         both = list(pool.map(lambda i: (keep(i.vh), keep(i.vv)), found.images))
         return Inputs(
+            places=kept_places(folder),
             images=[
                 Image(i.name, i.day, i.direction, *files)
                 for i, files in zip(found.images, both, strict=True)
@@ -49,6 +52,13 @@ def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
                 excluded=list(pool.map(keep_codes, found.reference.excluded)),
             ),
         )
+
+
+def kept_places(folder: Path) -> Places:
+    """Saved by flood.overture."""
+    return Places(
+        *(str(folder / "overture" / RELEASE / f"{n}.parquet") for n in Places.__annotations__)
+    )
 
 
 def find(area: Area, day: date) -> Inputs:
@@ -68,6 +78,7 @@ def find(area: Area, day: date) -> Inputs:
     ]
     flood_maps = [item["assets"] for item in search(area, "GFM", whole_day, COPERNICUS)]
     return Inputs(
+        places=kept_places(Path("data")),
         images=signed("sentinel-1-rtc", images),
         height=files(area, "cop-dem-glo-30", "data"),
         land_cover=files(area, "esa-worldcover", "map", "2021-01-01/2021-12-31"),
