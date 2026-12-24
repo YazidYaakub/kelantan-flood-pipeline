@@ -121,7 +121,7 @@ def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[d
 def land_shape(area: Area, places: Places):
     """The districts' land inside the Area, in longitude and latitude."""
     db = duckdb.connect()
-    db.execute("LOAD spatial")
+    db.execute("INSTALL spatial; LOAD spatial")
     west, south, east, north = box(area)
     (land,) = db.execute(
         f"""SELECT ST_AsWKB(ST_Intersection(ST_Union_Agg(geometry),
