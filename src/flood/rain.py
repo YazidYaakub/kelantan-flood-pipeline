@@ -1,5 +1,10 @@
-"""Daily rainfall over Kelantan from CHIRPS, one small file per day."""
+"""Daily rainfall over Kelantan from CHIRPS, one small file per day.
 
+CHIRPS comes out days or weeks late. Until then a day is filled in from Open-Meteo, a coarser
+source that does not always agree, and its file says so.
+"""
+
+import json
 import re
 import time
 import urllib.request
@@ -16,6 +21,9 @@ from rasterio.windows import from_bounds
 SOURCE = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily"
 KINDS = ("final/sat", "prelim/sat")  # the final figures come out weeks later
 KELANTAN = (101.2, 4.5, 102.7, 6.4)
+BACKUP_SOURCE = "https://archive-api.open-meteo.com/v1/archive"
+BACKUP = ".backup.parquet"
+BACKUP_STEP = 0.25  # degrees between the points asked for
 LONGEST = 30  # days of rain looked at before a Pass
 
 
@@ -26,9 +34,7 @@ def fetch(passes: list[date], folder: Path) -> list[date]:
     folder.mkdir(parents=True, exist_ok=True)
     for year in sorted({d.year for d in wanted}):
         for kind in KINDS:
-            missing = [
-                d for d in wanted if d.year == year and not (folder / f"{d}.parquet").exists()
-            ]
+            missing = [d for d in wanted if d.year == year and not file_of(d, folder).exists()]
             if not missing:
                 continue
             listed = _open(f"{SOURCE}/{kind}/{year}/").decode()
@@ -37,11 +43,21 @@ def fetch(passes: list[date], folder: Path) -> list[date]:
                 if name := files.get(f"{day:%Y.%m.%d}"):
                     source = f"/vsicurl/{SOURCE}/{kind}/{year}/{name}"
                     _patiently(partial(_save, source, day, folder))
-    return _absent(wanted, folder)
+                    file_of(day, folder, backup=True).unlink(missing_ok=True)
+    late = _absent(wanted, folder)
+    try:
+        _fill(late, folder)
+    except OSError as e:  # those Passes then go without, and are listed
+        print(f"no backup rain either: {e}")
+    return late
 
 
 def _absent(days: list[date], folder: Path) -> list[date]:
-    return [d for d in days if not (folder / f"{d}.parquet").exists()]
+    return [d for d in days if not file_of(d, folder).exists()]
+
+
+def file_of(day: date, folder: Path, backup: bool = False) -> Path:
+    return folder / f"{day}{BACKUP if backup else '.parquet'}"
 
 
 def _save(source: str, day: date, folder: Path) -> None:
@@ -60,7 +76,40 @@ def _save(source: str, day: date, folder: Path) -> None:
         for (r, c), mm in np.ndenumerate(values)
         if mm >= 0  # the sea has no value
     ]
-    write(rows, folder / f"{day}.parquet")
+    write(rows, file_of(day, folder))
+
+
+def _fill(days: list[date], folder: Path) -> None:
+    """Gives each square of the CHIRPS map the backup rain of the nearest point."""
+    if not days:
+        return
+    squares = duckdb.sql(
+        f"SELECT DISTINCT west, south, east, north FROM '{folder}/20*[0-9].parquet'"
+    ).fetchall()
+    west, south, east, north = KELANTAN
+    lon, lat = (
+        axis.ravel()
+        for axis in np.meshgrid(
+            np.arange(west, east, BACKUP_STEP), np.arange(south, north, BACKUP_STEP)
+        )
+    )
+    places = "&".join(
+        f"{name}={','.join(f'{v:.3f}' for v in values)}"
+        for name, values in (("latitude", lat), ("longitude", lon))
+    )
+    when = f"start_date={min(days)}&end_date={max(days)}"
+    answers = json.loads(_open(f"{BACKUP_SOURCE}?{places}&daily=precipitation_sum&{when}"))
+    fell = [
+        dict(zip(a["daily"]["time"], a["daily"]["precipitation_sum"], strict=True)) for a in answers
+    ]
+    middle = [((w + e) / 2, (s + n) / 2) for w, s, e, n in squares]
+    nearest = [int(np.argmin((lon - x) ** 2 + (lat - y) ** 2)) for x, y in middle]
+    for day in days:
+        if all(point.get(str(day)) is not None for point in fell):
+            rows = [
+                (day, *sq, float(fell[i][str(day)])) for sq, i in zip(squares, nearest, strict=True)
+            ]
+            write(rows, file_of(day, folder, backup=True))
 
 
 def write(rows: list[tuple], file: Path) -> None:

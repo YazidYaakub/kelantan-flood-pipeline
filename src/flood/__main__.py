@@ -85,7 +85,7 @@ def match_cells(area: str) -> dict[str, int]:
     out = OUT / area
     days = [date.fromisoformat(d) for d, p in pipeline.summaries(out).items() if not p["partial"]]
     for day in rain.fetch(days, DATA / "rain"):
-        print(f"no rain published yet for {day}")
+        print(f"backup rain for {day}")
     with timed(area, "cells"):
         return cells.build(AREAS[area], kept_places(DATA), DATA / "rain", out)
 
@@ -99,7 +99,7 @@ def finish(area: str) -> int:
     # The model needs both parts of the split. A run of a single year has only one.
     if len({part["split"] for part in made["by_split"]}) == 2:
         with timed(area, "model"):
-            model.test(out)
+            model.test(AREAS[area], out)
     results.build(AREAS[area], out)
     return checker.report(out / "results.json")
 

@@ -162,6 +162,17 @@ def test_rain_is_only_what_fell_before_the_pass(rows):
     assert (east.rain_3_days, east.rain_30_days) == (0, 0)
 
 
+def test_rows_say_when_rain_came_from_the_backup_source(rows):
+    _, table = rows
+    assert table.backup_rain.all()
+
+
+def test_the_dataset_says_which_passes_used_backup_rain(result, rows):
+    summary, _, _, _ = result
+    made = dataset.build(planted.AREA, summary["out"], per_class=300)
+    assert made["days_with_backup_rain"] == ["2024-11-29"]
+
+
 def test_a_partial_pass_is_marked_and_gives_no_rows(result, rows):
     summary, _, _, _ = result
     passes = pipeline.summaries(summary["out"])

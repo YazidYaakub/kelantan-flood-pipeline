@@ -196,6 +196,7 @@ def places(folder: Path) -> Places:
     )
 
 
+BACKUP_RAIN_DAY = date(2024, 11, 27)  # the main source has not published it yet
 RAIN_BORDER = 50  # column: it rains to the west of it only
 
 
@@ -212,5 +213,6 @@ def rainfall(folder: Path) -> Path:
         day = FLOOD_DAY - timedelta(n)
         west = (day, border - 0.05, lat - 0.05, border, lat + 0.05, wet.get(day, 0))
         east = (day, border, lat - 0.05, border + 0.05, lat + 0.05, 0)
-        rain.write([west, east], folder / f"{day}.parquet")
+        backup = day == BACKUP_RAIN_DAY
+        rain.write([west, east], rain.file_of(day, folder, backup=backup))
     return folder

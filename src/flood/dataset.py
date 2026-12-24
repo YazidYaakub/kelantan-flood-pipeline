@@ -41,7 +41,7 @@ def build(area: Area, out: Path, per_class: int) -> dict:
                 FROM usable GROUP BY ALL))""")
     db.execute(f"""
         COPY (
-            SELECT day, "row", col, flooded, split, district, {", ".join(FACTS)},
+            SELECT day, "row", col, flooded, split, district, {", ".join(FACTS)}, backup_rain,
                 ST_Transform(ST_Point({area.left} + (col + 0.5) * {CELL},
                     {area.top} - ("row" + 0.5) * {CELL}), '{area.crs}', 'OGC:CRS84') AS geometry
             FROM (
@@ -60,6 +60,9 @@ def build(area: Area, out: Path, per_class: int) -> dict:
     skipped = db.execute(f"""
         SELECT DISTINCT day::VARCHAR FROM read_parquet('{out}/cells/*/*.parquet')
         WHERE rain_30_days IS NULL ORDER BY 1""").fetchall()
+    backup = db.execute(f"""
+        SELECT DISTINCT day::VARCHAR FROM read_parquet('{out}/cells/*/*.parquet')
+        WHERE backup_rain ORDER BY 1""").fetchall()
     made_from = {day: p["made_from"] for day, p in summaries(out).items() if not p["partial"]}
     rules = [Path(m.__file__).read_text() for m in (cells, rain)] + [Path(__file__).read_text()]
     text = json.dumps([made_from, rules, per_class], sort_keys=True)
@@ -68,6 +71,7 @@ def build(area: Area, out: Path, per_class: int) -> dict:
         "rows": sum(n for *_, n in rows),
         "by_split": [{"split": s, "flooded": f, "rows": n} for s, f, n in rows],
         "days_without_rain": [d for (d,) in skipped],
+        "days_with_backup_rain": [d for (d,) in backup],
         "made_from": made_from,
     }
     (out / "training_dataset.json").write_text(json.dumps(made, indent=2) + "\n")

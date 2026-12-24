@@ -13,6 +13,7 @@ from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
 
+GUESS = (255, 176, 59)
 LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
 FLOOD = (64, 178, 255)
 
@@ -49,10 +50,27 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
             "height": height // scale,
             "districts": _outlines(places, area, box, scale),
         }
-    keep = {k: results[k] for k in ("area", "places", "too_small", "cells", "model")}
+    if results["model"]:
+        _guess(area, out, data, results["model"]["guess"]["day"])
+    names = ("area", "places", "too_small", "cells", "model", "seconds")
+    keep = {k: results[k] for k in names}
+    keep["river"] = river.flow(sorted({p["monsoon"] for p in whole}))
     dataset = {k: v for k, v in results["dataset"].items() if k != "made_from"}
     page = {**keep, "dataset": dataset, "passes": whole, "peak": peak["day"], "views": views}
     (data / "results.json").write_text(json.dumps(page, separators=(",", ":")) + "\n")
+
+
+def _guess(area: Area, out: Path, data: Path, day: str) -> None:
+    """The model's Guess, on the same ground as the first view."""
+    name, (row, col, height, width, scale) = next(iter(_views(area).items()))
+    with rasterio.open(out / "guess.tif") as f:
+        cells = f.read(1, window=rasterio.windows.Window(col, row, width, height))
+    there = _share(cells != 255, scale)
+    total = _share(np.where(cells == 255, 0, cells / 100), scale)
+    chance = np.divide(total, there, out=np.zeros_like(total), where=there > 0)
+    # As strong as the Guess, and fainter where few of the pixel's Cells could be judged.
+    alpha = 255 * chance * np.sqrt(there)
+    _picture(data / name / "guess.webp", GUESS, alpha)
 
 
 def _views(area: Area) -> dict:
