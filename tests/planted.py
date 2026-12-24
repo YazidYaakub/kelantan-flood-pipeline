@@ -18,7 +18,7 @@ from flood.area import Area
 from flood.run import Image, Inputs, Places, Reference
 
 SIZE = 120
-AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE)
+AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE, block=50)
 FLOOD_DAY = date(2024, 11, 29)
 PARTIAL_DAY = date(2024, 12, 4)  # seen from the north, a third of the land only
 AFTER_DAY = date(2024, 12, 5)  # seen from the south, the water is gone

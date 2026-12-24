@@ -16,6 +16,8 @@ RULES = (mapping, raster, reached)  # a change to these files means every map is
 
 def refresh(area: Area, inputs: Inputs, out: Path, database: str) -> list[str]:
     """Maps the Passes that are new or whose images or rules changed. Returns their days."""
+    if not (out / "land" / "land_cover.tif").exists():  # written last
+        mapping.land(area, inputs, out)
     return [str(day) for day in passes(inputs) if refresh_pass(area, inputs, day, out, database)]
 
 

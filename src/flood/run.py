@@ -1,12 +1,17 @@
 """Makes the Flood map of one Pass by comparing it with the Dry image."""
 
+import warnings
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import duckdb
 import numpy as np
+from rasterio import features
 from rasterio.enums import Resampling
 from scipy import ndimage
+from shapely import wkb
 
 from flood import raster
 from flood.area import CELL, Area
@@ -23,6 +28,7 @@ SMOOTHING = 5  # Cells
 ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
 EVEN_OUT = 9  # Cells
 HIDDEN = (10, 50, 95)  # land cover: trees, buildings, mangroves. Radar cannot see under them
+MARGIN = 128  # Cells around a block, so its edges come out the same as the middle
 WHOLE = 0.95  # share of the Area a Pass must cover to be counted
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
@@ -69,49 +75,107 @@ def images_for(inputs: Inputs, day: date) -> tuple[list[Image], list[Image]]:
 
 
 def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
-    after, dry_images = images_for(inputs, day)
-    dry_days = sorted({i.day for i in dry_images})
-    flooded = np.ones((area.height, area.width), bool)
+    after, dry = images_for(inputs, day)
+    inside = within(area, inputs.places.districts)
+    result = np.full(inside.shape, UNKNOWN, "uint8")
+    seen = 0
+    agreed = Counter()
+    for block, place, trim in area.blocks(MARGIN):
+        if not inside[place].any():
+            continue
+        found, visible = flood_map(block, inputs, day, after, dry)
+        found[trim][~inside[place]] = UNKNOWN
+        result[place] = found[trim]
+        seen += int((visible[trim] & inside[place]).sum())
+        agreed.update(agreement(block, found, trim, inputs.reference[day]))
+    raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
+    names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER}
+    cells = {name: int((result == value).sum()) for name, value in names.items()}
+    cells["unknown"] = int(inside.sum()) - sum(cells.values())
+    either = agreed["both"] + agreed["only_ours"] + agreed["only_reference"]
+    covered = seen / int(inside.sum())
+    return {
+        "day": str(day),
+        "direction": after[0].direction,
+        "dry_days": sorted({str(i.day) for i in dry}),
+        "covered": covered,
+        "partial": covered < WHOLE,
+        "hectares": {name: hectares(n) for name, n in cells.items()},
+        "agreement": {
+            **{name: hectares(n) for name, n in agreed.items()},
+            "overlap": agreed["both"] / either if either else None,
+        },
+        **reached(area, result == FLOODED, inputs.places, str(day), out, database),
+    }
+
+
+def hectares(cells: int) -> float:
+    return cells * CELL**2 / 10_000
+
+
+def within(area: Area, districts: str) -> np.ndarray:
+    """Which Cells lie in the districts. The rest of the grid is sea or a neighbour's land."""
+    db = duckdb.connect()
+    db.execute("INSTALL spatial; LOAD spatial; SET geometry_always_xy = true")
+    shapes = db.execute(
+        f"""SELECT ST_AsWKB(ST_Transform(geometry, 'OGC:CRS84', '{area.crs}'))
+        FROM read_parquet('{districts}')"""
+    ).fetchall()
+    return features.rasterize(
+        [wkb.loads(bytes(s)) for (s,) in shapes],
+        out_shape=(area.height, area.width),
+        transform=area.transform,
+        dtype="uint8",
+    ).astype(bool)
+
+
+def flood_map(block: Area, inputs: Inputs, day: date, after, dry) -> tuple[np.ndarray, np.ndarray]:
+    """The Flood map of a block, and which of its Cells the satellite saw."""
+    flooded = np.ones((block.height, block.width), bool)
     seen, judged = flooded.copy(), flooded.copy()
     for kind, low in LOW_SIGNAL.items():
-        now = decibels(strength(area, after, day, kind))
-        dry = [strength(area, dry_images, d, kind) for d in dry_days]
-        usual = decibels(np.nanmedian(dry, axis=0))
+        now = decibels(strength(block, after, day, kind))
+        before = [strength(block, dry, d, kind) for d in sorted({i.day for i in dry})]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # Cells no dry image covers
+            usual = decibels(np.nanmedian(before, axis=0))
         flooded &= (now < low) & (now - usual < CLEAR_DROP)
         seen &= ~np.isnan(now)
         judged &= ~np.isnan(now) & ~np.isnan(usual)
     flooded = without_specks(flooded)
     result = np.where(flooded, FLOODED, DRY).astype("uint8")
-    ground = raster.read(area, inputs.height)
-    steepness = slope(ground)
-    cover = raster.read(area, inputs.land_cover, Resampling.nearest)
-    for name, values in (("height", ground), ("slope", steepness), ("land_cover", cover)):
-        raster.write(area, out / "land" / f"{name}.tif", values, nodata=float("nan"))
-    hidden = np.isin(cover, HIDDEN)
-    result[hidden & ~flooded] = UNKNOWN
-    result[raster.read(area, inputs.water_seen, Resampling.nearest) >= ALWAYS_WATER] = (
-        PERMANENT_WATER
-    )
+    cover = raster.read(block, inputs.land_cover, Resampling.nearest)
+    result[np.isin(cover, HIDDEN) & ~flooded] = UNKNOWN
+    water_seen = raster.read(block, inputs.water_seen, Resampling.nearest)
+    result[water_seen >= ALWAYS_WATER] = PERMANENT_WATER
     result[~judged] = UNKNOWN
-    result[steepness > STEEP] = UNKNOWN
-    raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
-    names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER, "unknown": UNKNOWN}
-    return {
-        "day": str(day),
-        "direction": after[0].direction,
-        "dry_days": [str(d) for d in dry_days],
-        "covered": float(seen.mean()),
-        "partial": bool(seen.mean() < WHOLE),
-        "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
-        "agreement": agreement(area, result, inputs.reference[day]),
-        **reached(area, result == FLOODED, inputs.places, str(day), out, database),
+    result[slope(raster.read(block, inputs.height)) > STEEP] = UNKNOWN
+    return result, seen
+
+
+def land(area: Area, inputs: Inputs, out: Path) -> None:
+    """Height, slope and land cover on the Area's Cells, for the Training dataset."""
+    grids = {
+        "height": np.full((area.height, area.width), np.nan, "float32"),
+        "slope": np.full((area.height, area.width), np.nan, "float32"),
+        "land_cover": np.zeros((area.height, area.width), "uint8"),
     }
+    for block, place, trim in area.blocks(MARGIN):
+        ground = raster.read(block, inputs.height)
+        cover = raster.read(block, inputs.land_cover, Resampling.nearest)
+        grids["height"][place] = ground[trim]
+        grids["slope"][place] = slope(ground)[trim]
+        grids["land_cover"][place] = np.nan_to_num(cover[trim])
+    for name in list(grids):
+        values = grids.pop(name)
+        nodata = 0 if name == "land_cover" else float("nan")
+        raster.write(area, out / "land" / f"{name}.tif", values, nodata)
 
 
-def agreement(area: Area, ours: np.ndarray, reference: Reference) -> dict:
-    """How far two Flood maps overlap, in hectares, on Cells both can judge."""
-    theirs = raster.read(area, reference.flooded, Resampling.nearest)
-    excluded = raster.read(area, reference.excluded, Resampling.nearest)
+def agreement(block: Area, ours: np.ndarray, trim: tuple, reference: Reference) -> dict[str, int]:
+    """How many Cells two Flood maps agree on, among those both can judge."""
+    theirs = raster.read(block, reference.flooded, Resampling.nearest)
+    excluded = raster.read(block, reference.excluded, Resampling.nearest)
     judged = np.isin(ours, (DRY, FLOODED)) & ~np.isnan(theirs) & (excluded == 0)
     counts = {
         "judged": judged,
@@ -119,9 +183,7 @@ def agreement(area: Area, ours: np.ndarray, reference: Reference) -> dict:
         "only_ours": judged & (ours == FLOODED) & (theirs == 0),
         "only_reference": judged & (ours == DRY) & (theirs == 1),
     }
-    hectares = {name: int(cells.sum()) * CELL**2 / 10_000 for name, cells in counts.items()}
-    either = hectares["both"] + hectares["only_ours"] + hectares["only_reference"]
-    return {**hectares, "overlap": hectares["both"] / either if either else None}
+    return {name: int(cells[trim].sum()) for name, cells in counts.items()}
 
 
 def strength(area: Area, images: list[Image], day: date, kind: str) -> np.ndarray:
