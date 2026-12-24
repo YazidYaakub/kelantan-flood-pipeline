@@ -27,19 +27,19 @@ def test_the_planted_flood_is_found_and_nothing_else_is(result):
 
 def test_steep_hillsides_are_unknown(result):
     _, found, _, _ = result
-    assert (found[planted.HILL] == UNKNOWN).all()
+    assert (found[planted.HILLSIDE] == UNKNOWN).all()
 
 
 def test_cells_the_satellite_missed_are_unknown_not_dry(result):
     _, found, _, _ = result
     assert (found[planted.MISSING] == UNKNOWN).all()
-    beside = np.s_[planted.MISSING[0], 41:99]
+    beside = np.s_[planted.MISSING[0], 41 : planted.FLAT_COLS]
     assert (found[beside] == DRY).all()
 
 
 def test_the_river_is_permanent_water_not_flood(result):
     _, found, _, _ = result
-    assert (found[planted.RIVER][:, :99] == PERMANENT_WATER).all()
+    assert (found[planted.RIVER][:, : planted.FLAT_COLS] == PERMANENT_WATER).all()
 
 
 def test_a_field_that_always_looks_dark_from_this_direction_is_dry(result):
