@@ -2,14 +2,15 @@
 
 import re
 import time
-import urllib.error
 import urllib.request
 from datetime import date, timedelta
+from functools import partial
 from pathlib import Path
 
 import duckdb
 import numpy as np
 import rasterio
+import rasterio.errors
 from rasterio.windows import from_bounds
 
 SOURCE = "https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily"
@@ -34,7 +35,8 @@ def fetch(passes: list[date], folder: Path) -> list[date]:
             files = {f[-14:-4]: f for f in re.findall(r'href="([^"]+\.tif)"', listed)}
             for day in missing:
                 if name := files.get(f"{day:%Y.%m.%d}"):
-                    _save(f"/vsicurl/{SOURCE}/{kind}/{year}/{name}", day, folder)
+                    source = f"/vsicurl/{SOURCE}/{kind}/{year}/{name}"
+                    _patiently(partial(_save, source, day, folder))
     return _absent(wanted, folder)
 
 
@@ -44,7 +46,10 @@ def _absent(days: list[date], folder: Path) -> list[date]:
 
 def _save(source: str, day: date, folder: Path) -> None:
     with rasterio.Env(
-        GDAL_HTTP_MAX_RETRY=8, GDAL_HTTP_RETRY_DELAY=10, GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"
+        GDAL_HTTP_MAX_RETRY=2,
+        GDAL_HTTP_RETRY_DELAY=5,
+        GDAL_HTTP_TIMEOUT=60,
+        GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
     ):
         with rasterio.open(source) as f:
             window = from_bounds(*KELANTAN, f.transform).round_offsets().round_lengths()
@@ -71,12 +76,19 @@ def write(rows: list[tuple], file: Path) -> None:
 
 
 def _open(url: str) -> bytes:
-    for wait in (5, 20, 60, 120, None):
+    def ask() -> bytes:
+        with urllib.request.urlopen(url, timeout=90) as response:
+            return response.read()
+
+    return _patiently(ask)
+
+
+def _patiently(ask):
+    """Asks again after a pause: the server is often busy, and then refuses or times out."""
+    for wait in (5, 20, 60, 120, 300):
         try:
-            with urllib.request.urlopen(url, timeout=90) as response:
-                return response.read()
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or wait is None:
-                raise
+            return ask()
+        except (OSError, rasterio.errors.RasterioIOError) as e:
+            print(f"the rain server failed, asking again in {wait} s: {e}", flush=True)
             time.sleep(wait)
-    raise AssertionError
+    return ask()
