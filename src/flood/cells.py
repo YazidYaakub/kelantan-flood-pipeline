@@ -13,6 +13,7 @@ from pyspark.sql import functions as F
 from sedona.spark import SedonaContext
 
 from flood.area import CELL, Area
+from flood.pipeline import summaries
 from flood.reached import Places
 
 MAVEN = "https://repo1.maven.org/maven2"
@@ -65,8 +66,9 @@ def session() -> SparkSession:
 def build(area: Area, places: Places, rain: Path, out: Path) -> dict[str, int]:
     """Writes one folder of rows per Pass. Returns how many rows each has."""
     spark = session()
+    whole = [day for day, p in summaries(out).items() if not p["partial"]]
     judged = (
-        pixels(spark, area, out / "flood_map" / "*.tif", "seen")
+        pixels(spark, area, [out / "flood_map" / f"{day}.tif" for day in whole], "seen")
         .where("seen IN (0, 1)")
         .select(
             F.to_date(F.regexp_extract("file", r"(\d{4}-\d\d-\d\d)\.tif", 1)).alias("day"),
@@ -89,14 +91,14 @@ def build(area: Area, places: Places, rain: Path, out: Path) -> dict[str, int]:
     return {str(r["day"]): r["count"] for r in counted.collect()}
 
 
-def pixels(spark, area: Area, files: Path, name: str) -> DataFrame:
+def pixels(spark, area: Area, files: list[Path], name: str) -> DataFrame:
     """A raster as rows: file, row, col, value."""
     tiles = (
         spark.read.format("raster")
         .option("retile", "true")
         .option("tileWidth", TILE)
         .option("tileHeight", TILE)
-        .load(str(files))
+        .load([str(f) for f in files])
         .select(
             F.col("name").alias("file"),
             F.expr(f"CAST(ROUND((RS_UpperLeftX(rast) - {area.left}) / {CELL}) AS INT)").alias("c0"),
@@ -117,7 +119,7 @@ def facts(spark, area: Area, places: Places, rain: Path, judged: DataFrame, out:
     crs = area.crs
     cells = judged
     for name in ("height", "slope", "land_cover"):
-        values = pixels(spark, area, out / "land" / f"{name}.tif", name).drop("file")
+        values = pixels(spark, area, [out / "land" / f"{name}.tif"], name).drop("file")
         cells = cells.join(values, ["row", "col"])
     x, y = f"{area.left} + (col + 0.5) * {CELL}", f"{area.top} - (row + 0.5) * {CELL}"
     cells = cells.withColumn("land_cover", F.col("land_cover").cast("int")).withColumn(

@@ -20,6 +20,8 @@ from flood.run import Image, Inputs, Places, Reference
 SIZE = 120
 AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE)
 FLOOD_DAY = date(2024, 11, 29)
+PARTIAL_DAY = date(2024, 12, 4)  # seen from the north, a third of the land only
+AFTER_DAY = date(2024, 12, 5)  # seen from the south, the water is gone
 
 FIELD_DARK = 0.007  # about -21 dB
 # What the Reference flood map says: the same flood, 5 Cells further east, partly not judged.
@@ -109,6 +111,11 @@ def inputs(folder: Path) -> Inputs:
     flood_vv = np.where(flood == -32768, flood, flood * VV_IS_STRONGER)
     flood[PADDY] = WATER
     images.append(image("flood", FLOOD_DAY, "south", flood, flood_vv))
+    images.append(images[-1])  # delivered twice
+    partial = ground(OTHER_SIDE)
+    partial[:, 40:] = -32768
+    images.append(image("partial", PARTIAL_DAY, "north", partial))
+    images.append(image("after", AFTER_DAY, "south", ground(GROUND, FIELD_DARK)))
 
     height = np.zeros((SIZE, SIZE), "float32")
     height[HILL] = np.arange(1, 21) * 5.0  # climbs 5 m every 10 m: about 27 degrees
@@ -121,12 +128,13 @@ def inputs(folder: Path) -> Inputs:
     reference[REFERENCE_FLOOD] = 1
     excluded = np.zeros((SIZE, SIZE), "uint8")
     excluded[REFERENCE_EXCLUDED] = 1
+    official = Reference(
+        flooded=[write(folder / "reference.tif", reference, nodata=255)],
+        excluded=[write(folder / "excluded.tif", excluded, nodata=255)],
+    )
     return Inputs(
         places=places(folder),
-        reference=Reference(
-            flooded=[write(folder / "reference.tif", reference, nodata=255)],
-            excluded=[write(folder / "excluded.tif", excluded, nodata=255)],
-        ),
+        reference=dict.fromkeys((FLOOD_DAY, PARTIAL_DAY, AFTER_DAY), official),
         images=images,
         # Height comes in tiles that do not say which Cells they cover, as the real ones do.
         height=[

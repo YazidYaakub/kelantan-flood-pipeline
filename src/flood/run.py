@@ -23,6 +23,7 @@ SMOOTHING = 5  # Cells
 ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
 EVEN_OUT = 9  # Cells
 HIDDEN = (10, 50, 95)  # land cover: trees, buildings, mangroves. Radar cannot see under them
+WHOLE = 0.95  # share of the Area a Pass must cover to be counted
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
 
@@ -34,6 +35,7 @@ class Image:
     direction: str
     vh: str  # the radar image comes in two types
     vv: str
+    version: str = ""  # when it was processed: a corrected image has the same name, but is newer
 
 
 @dataclass(frozen=True)
@@ -50,25 +52,30 @@ class Inputs:
     height: list[str]
     land_cover: list[str]
     water_seen: list[str]
-    reference: Reference
+    reference: dict[date, Reference]
     places: Places
 
 
-def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
+def images_for(inputs: Inputs, day: date) -> tuple[list[Image], list[Image]]:
+    """A Pass's own images, and those of its Dry image: same Direction, same year."""
     after = [i for i in inputs.images if i.day == day]
     direction = after[0].direction
-    dry_days = sorted(
-        {
-            i.day
-            for i in inputs.images
-            if i.direction == direction and i.day.year == day.year and i.day.month in DRY_SEASON
-        }
-    )
+    dry = [
+        i
+        for i in inputs.images
+        if i.direction == direction and i.day.year == day.year and i.day.month in DRY_SEASON
+    ]
+    return after, dry
+
+
+def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
+    after, dry_images = images_for(inputs, day)
+    dry_days = sorted({i.day for i in dry_images})
     flooded = np.ones((area.height, area.width), bool)
     seen, judged = flooded.copy(), flooded.copy()
     for kind, low in LOW_SIGNAL.items():
-        now = decibels(strength(area, inputs.images, day, kind))
-        dry = [strength(area, inputs.images, d, kind) for d in dry_days]
+        now = decibels(strength(area, after, day, kind))
+        dry = [strength(area, dry_images, d, kind) for d in dry_days]
         usual = decibels(np.nanmedian(dry, axis=0))
         flooded &= (now < low) & (now - usual < CLEAR_DROP)
         seen &= ~np.isnan(now)
@@ -91,11 +98,12 @@ def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict
     names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER, "unknown": UNKNOWN}
     return {
         "day": str(day),
-        "direction": direction,
+        "direction": after[0].direction,
         "dry_days": [str(d) for d in dry_days],
         "covered": float(seen.mean()),
+        "partial": bool(seen.mean() < WHOLE),
         "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
-        "agreement": agreement(area, result, inputs.reference),
+        "agreement": agreement(area, result, inputs.reference[day]),
         **reached(area, result == FLOODED, inputs.places, str(day), out, database),
     }
 

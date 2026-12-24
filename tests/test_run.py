@@ -1,6 +1,7 @@
 """A whole run on the Planted flood."""
 
 import os
+from dataclasses import replace
 
 import duckdb
 import numpy as np
@@ -8,8 +9,8 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells
-from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, run
+from flood import cells, pipeline
+from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 
@@ -18,9 +19,11 @@ DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.
 def result(tmp_path_factory):
     folder = tmp_path_factory.mktemp("planted")
     out = folder / "out"
-    summary = run(planted.AREA, planted.inputs(folder / "in"), planted.FLOOD_DAY, out, DATABASE)
+    inputs = planted.inputs(folder / "in")
+    assert len(pipeline.refresh(planted.AREA, inputs, out, DATABASE)) == 3
+    summary = pipeline.summaries(out)["2024-11-29"]
     with rasterio.open(out / "flood_map" / "2024-11-29.tif") as f:
-        summary["out"] = out
+        summary["out"], summary["inputs"] = out, inputs
         return summary, f.read(1), f.profile, f.tags(ns="IMAGE_STRUCTURE")
 
 
@@ -130,7 +133,8 @@ def rows(result, tmp_path_factory):
     places = planted.places(folder)
     out = summary["out"]
     counts = cells.build(planted.AREA, places, planted.rainfall(folder / "rain"), out)
-    table = duckdb.sql(f"SELECT * FROM '{out}/cells/*/*.parquet'").df()
+    file = f"{out}/cells/day=2024-11-29/*.parquet"
+    table = duckdb.sql(f"SELECT * FROM '{file}'").df()
     return counts, table.set_index(["row", "col"])
 
 
@@ -155,3 +159,32 @@ def test_rain_is_only_what_fell_before_the_pass(rows):
     west, east = table.loc[(65, 20)], table.loc[(65, 75)]
     assert (west.rain_3_days, west.rain_30_days) == (30, 31)
     assert (east.rain_3_days, east.rain_30_days) == (0, 0)
+
+
+def test_a_partial_pass_is_marked_and_gives_no_rows(result, rows):
+    summary, _, _, _ = result
+    passes = pipeline.summaries(summary["out"])
+    assert [day for day, p in passes.items() if p["partial"]] == ["2024-12-04"]
+    counts, _ = rows
+    assert list(counts) == ["2024-11-29", "2024-12-05"]
+
+
+def test_loading_the_same_images_again_changes_nothing(result):
+    summary, _, _, _ = result
+    assert pipeline.refresh(planted.AREA, summary["inputs"], summary["out"], DATABASE) == []
+
+
+def test_a_corrected_image_rebuilds_only_the_passes_that_use_it(result):
+    summary, _, _, _ = result
+    inputs, out = summary["inputs"], summary["out"]
+
+    def corrected(name):
+        old = next(i for i in inputs.images if i.name == name)
+        return replace(inputs, images=[*inputs.images, replace(old, version="2025-01-01")])
+
+    # A correction to the flood image: that Pass only.
+    assert pipeline.refresh(planted.AREA, corrected("flood"), out, DATABASE) == ["2024-11-29"]
+    # A correction to a dry image from the north: only the Pass seen from the north. The flood
+    # Pass is rebuilt too, as this delivery no longer holds its corrected image.
+    assert pipeline.refresh(planted.AREA, inputs, out, DATABASE) == ["2024-11-29"]
+    assert pipeline.refresh(planted.AREA, corrected("dry-north-1"), out, DATABASE) == ["2024-12-04"]
