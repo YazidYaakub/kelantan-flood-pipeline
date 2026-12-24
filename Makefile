@@ -1,3 +1,7 @@
+# Spark 4 runs on Java 17 or 21.
+JAVA_HOME ?= $(shell /usr/libexec/java_home -v 21 2>/dev/null)
+export JAVA_HOME
+
 .PHONY: test lint db dagster
 
 # A throwaway PostGIS database, needed by the tests and by real runs.
