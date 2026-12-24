@@ -58,22 +58,29 @@ def keep(area: Area, source: str, file: Path, resampling: Resampling) -> str:
     if not file.exists():
         file.parent.mkdir(parents=True, exist_ok=True)
         part = file.with_suffix(".part")
-        with rasterio.open(
-            part,
-            "w",
-            driver="GTiff",
-            width=area.width,
-            height=area.height,
-            count=1,
-            dtype="float32",
-            crs=area.crs,
-            transform=area.transform,
-            nodata=float("nan"),
-            tiled=True,
-            compress="ZSTD",
-            predictor=3,
-            discard_lsb=12,  # radar is far noisier than what this drops
-        ) as f:
-            f.write(read(area, [source], resampling), 1)
+        with (
+            rasterio.open(source) as src,
+            WarpedVRT(
+                src,
+                crs=area.crs,
+                transform=area.transform,
+                width=area.width,
+                height=area.height,
+                resampling=resampling,
+                dtype="float32",
+                nodata=float("nan"),
+            ) as vrt,
+        ):
+            copy(
+                vrt,
+                part,
+                driver="GTiff",
+                tiled=True,
+                compress="ZSTD",
+                predictor=3,
+                sparse_ok=True,
+                bigtiff="IF_SAFER",
+                discard_lsb=12,  # radar is far noisier than what this drops
+            )
         part.rename(file)
     return str(file)

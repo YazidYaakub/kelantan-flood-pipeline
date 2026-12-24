@@ -1,57 +1,131 @@
-"""Finds public images in Microsoft's Planetary Computer. No account needed."""
+"""Finds and saves public images for one Monsoon. No account needed."""
 
 import json
+import time
+import urllib.error
 import urllib.request
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
+import duckdb
+import rasterio
 from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
+from shapely import wkb
+from shapely.geometry import shape
+from shapely.ops import unary_union
 
 from flood import raster
 from flood.area import CELL, Area
 from flood.overture import RELEASE
 from flood.reached import Places
-from flood.run import DRY_SEASON, Image, Inputs, Reference
+from flood.run import DRY_SEASON, WHOLE, Image, Inputs, Reference
 
 API = "https://planetarycomputer.microsoft.com/api"
 MICROSOFT = f"{API}/stac/v1"
 COPERNICUS = "https://stac.eodc.eu/api/v1"  # the Global Flood Monitoring maps
 DIRECTIONS = {"ascending": "north", "descending": "south"}
+MONSOON = (11, 12)
+RADAR = "sentinel-1-rtc"
 
 
-def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
-    """The Area's part of every image, downloaded once."""
-    found = find(area, day)
+def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs, list[str]]:
+    """Everything needed to map one Monsoon from one Direction, downloaded once.
 
-    def keep(source: str, resampling=Resampling.bilinear) -> str:
-        name = source.split("?")[0].rsplit("/", 1)[-1]
-        # Radar files are all called the same; their folder tells them apart.
-        if "sentinel1" in source:
-            name = "-".join(source.split("?")[0].split("/")[-3::2])
-        return raster.keep(area, source, folder / area.name / name, resampling)
+    Also returns the days of Passes that cover too little of the Area to be used.
+    """
+    places = kept_places(folder)
+    items, too_small = radar(area, year, direction, places)
+    store = folder / area.name
 
-    def keep_codes(source: str) -> str:
-        """For maps whose values are codes, which must never be averaged."""
-        return keep(source, Resampling.nearest)
+    def keep(source: str, name: str = "", codes: bool = False) -> str:
+        name = name or source.split("?")[0].rsplit("/", 1)[-1]
+        # Codes, such as "10 is trees", must never be averaged.
+        how = Resampling.nearest if codes else Resampling.bilinear
+        for wait in (10, 60, 300, None):
+            try:
+                with rasterio.Env(
+                    GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR",
+                    GDAL_HTTP_MAX_RETRY=5,
+                    GDAL_HTTP_RETRY_DELAY=5,
+                ):
+                    return raster.keep(area, source, store / name, how)
+            except rasterio.errors.RasterioError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+        raise AssertionError
+
+    def image(item: dict) -> Image:
+        facts = item["properties"]
+        product = item["assets"]["vh"]["href"].split("/")[-3]
+        files = []
+        for kind in ("vh", "vv"):
+            # The key to Microsoft's files runs out, so each file asks for a fresh one.
+            source = f"{item['assets'][kind]['href']}?{token(RADAR)}"
+            files.append(keep(source, f"{product}-{kind}.tif"))
+        day = date.fromisoformat(facts["datetime"][:10])
+        return Image(item["id"], day, direction, *files, facts["s1:processing_datetime"])
+
+    def files(collection: str, asset: str, codes: bool, when: str | None = None) -> list[str]:
+        found = search(area, collection, when)
+        return [
+            keep(f"{i['assets'][asset]['href']}?{token(collection)}", codes=codes) for i in found
+        ]
+
+    def reference(day: date) -> Reference:
+        maps = [i["assets"] for i in search(area, "GFM", whole_day(day), COPERNICUS)]
+        return Reference(
+            flooded=[keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
+            excluded=[keep(m["exclusion_mask"]["href"], codes=True) for m in maps],
+        )
 
     with ThreadPoolExecutor(6) as pool:
-        both = list(pool.map(lambda i: (keep(i.vh), keep(i.vv)), found.images))
-        return Inputs(
-            places=kept_places(folder),
-            images=[
-                Image(i.name, i.day, i.direction, *files)
-                for i, files in zip(found.images, both, strict=True)
-            ],
-            height=list(pool.map(keep, found.height)),
-            land_cover=list(pool.map(keep_codes, found.land_cover)),
-            water_seen=list(pool.map(keep_codes, found.water_seen)),
-            reference=Reference(
-                flooded=list(pool.map(keep_codes, found.reference.flooded)),
-                excluded=list(pool.map(keep_codes, found.reference.excluded)),
-            ),
-        )
+        images = list(pool.map(image, items))
+        days = sorted({i.day for i in images if i.day.month in MONSOON})
+        references = dict(zip(days, pool.map(reference, days), strict=True))
+    return Inputs(
+        images=images,
+        height=files("cop-dem-glo-30", "data", codes=False),
+        land_cover=files("esa-worldcover", "map", True, "2021-01-01/2021-12-31"),
+        water_seen=files("jrc-gsw", "occurrence", codes=True),
+        reference=references,
+        places=places,
+    ), too_small
+
+
+def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[dict], list[str]]:
+    """The images of Passes that cover the Area, and the days of those that do not."""
+    land = land_shape(area, places)
+    when = f"{year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{year}-{MONSOON[-1]}-31T23:59:59Z"
+    by_pass = defaultdict(list)
+    for item in search(area, RADAR, when):
+        facts = item["properties"]
+        if DIRECTIONS[facts["sat:orbit_state"]] == direction:
+            by_pass[facts["datetime"][:10], facts["sat:relative_orbit"]].append(item)
+    used, too_small = [], []
+    for (day, _), items in sorted(by_pass.items()):
+        seen = unary_union([shape(i["geometry"]) for i in items]).intersection(land)
+        if seen.area / land.area >= WHOLE:
+            used += items
+        elif int(day[5:7]) in MONSOON:
+            too_small.append(day)
+    return used, too_small
+
+
+def land_shape(area: Area, places: Places):
+    """The districts' land inside the Area, in longitude and latitude."""
+    db = duckdb.connect()
+    db.execute("LOAD spatial")
+    west, south, east, north = box(area)
+    (land,) = db.execute(
+        f"""SELECT ST_AsWKB(ST_Intersection(ST_Union_Agg(geometry),
+            ST_SetCRS(ST_MakeEnvelope({west}, {south}, {east}, {north}), 'OGC:CRS84')))
+        FROM read_parquet('{places.districts}')"""
+    ).fetchone()
+    return wkb.loads(bytes(land))
 
 
 def kept_places(folder: Path) -> Places:
@@ -61,51 +135,17 @@ def kept_places(folder: Path) -> Places:
     )
 
 
-def find(area: Area, day: date) -> Inputs:
-    """The images of one Pass and its Dry season, with the ground's height and usual water."""
-    whole_day = f"{day}T00:00:00Z/{day}T23:59:59Z"
-    dry = f"{day.year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{day.year}-{DRY_SEASON[-1]}-31T23:59:59Z"
-    images = [
-        Image(
-            item["id"],
-            date.fromisoformat(item["properties"]["datetime"][:10]),
-            DIRECTIONS[item["properties"]["sat:orbit_state"]],
-            item["assets"]["vh"]["href"],
-            item["assets"]["vv"]["href"],
-        )
-        for when in (dry, whole_day)
-        for item in search(area, "sentinel-1-rtc", when)
-    ]
-    flood_maps = [item["assets"] for item in search(area, "GFM", whole_day, COPERNICUS)]
-    return Inputs(
-        places=kept_places(Path("data")),
-        images=signed("sentinel-1-rtc", images),
-        height=files(area, "cop-dem-glo-30", "data"),
-        land_cover=files(area, "esa-worldcover", "map", "2021-01-01/2021-12-31"),
-        water_seen=files(area, "jrc-gsw", "occurrence"),
-        reference=Reference(
-            flooded=[a["ensemble_flood_extent"]["href"] for a in flood_maps],
-            excluded=[a["exclusion_mask"]["href"] for a in flood_maps],
-        ),
-    )
-
-
-def files(area: Area, collection: str, asset: str, when: str | None = None) -> list[str]:
-    key = token(collection)
-    return [f"{i['assets'][asset]['href']}?{key}" for i in search(area, collection, when)]
-
-
-def signed(collection: str, images: list[Image]) -> list[Image]:
-    key = token(collection)
-    return [Image(i.name, i.day, i.direction, f"{i.vh}?{key}", f"{i.vv}?{key}") for i in images]
-
-
-def search(
-    area: Area, collection: str, when: str | None = None, api: str = MICROSOFT
-) -> list[dict]:
+def box(area: Area) -> tuple[float, float, float, float]:
     right, bottom = area.left + area.width * CELL, area.top - area.height * CELL
-    box = transform_bounds(area.crs, "EPSG:4326", area.left, bottom, right, area.top)
-    query = {"collections": [collection], "bbox": box, "limit": 250}
+    return transform_bounds(area.crs, "EPSG:4326", area.left, bottom, right, area.top)
+
+
+def whole_day(day: date) -> str:
+    return f"{day}T00:00:00Z/{day}T23:59:59Z"
+
+
+def search(area: Area, collection: str, when: str | None = None, api: str = MICROSOFT) -> list:
+    query = {"collections": [collection], "bbox": box(area), "limit": 250}
     if when:
         query["datetime"] = when
     request = urllib.request.Request(
@@ -117,11 +157,25 @@ def search(
     return sorted(found["features"], key=lambda item: item["id"])
 
 
+_tokens: dict[str, tuple[float, str]] = {}
+
+
 def token(collection: str) -> str:
     """A short-lived key that Microsoft hands to anyone who asks."""
-    return fetch(f"{API}/sas/v1/token/{collection}")["token"]
+    made, key = _tokens.get(collection, (0, ""))
+    if time.time() - made > 600:
+        key = fetch(f"{API}/sas/v1/token/{collection}")["token"]
+        _tokens[collection] = time.time(), key
+    return key
 
 
 def fetch(request) -> dict:
-    with urllib.request.urlopen(request, timeout=90) as response:
-        return json.load(response)
+    for wait in (5, 20, 60, 120, None):
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                return json.load(response)
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError
