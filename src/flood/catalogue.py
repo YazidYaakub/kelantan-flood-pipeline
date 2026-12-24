@@ -33,6 +33,7 @@ def find(area: Area, day: date) -> Inputs:
     return Inputs(
         images=signed("sentinel-1-rtc", images),
         height=files(area, "cop-dem-glo-30", "data"),
+        land_cover=files(area, "esa-worldcover", "map", "2021-01-01/2021-12-31"),
         water_seen=files(area, "jrc-gsw", "occurrence"),
         reference=Reference(
             flooded=[a["ensemble_flood_extent"]["href"] for a in flood_maps],
@@ -41,9 +42,9 @@ def find(area: Area, day: date) -> Inputs:
     )
 
 
-def files(area: Area, collection: str, asset: str) -> list[str]:
+def files(area: Area, collection: str, asset: str, when: str | None = None) -> list[str]:
     key = token(collection)
-    return [f"{i['assets'][asset]['href']}?{key}" for i in search(area, collection)]
+    return [f"{i['assets'][asset]['href']}?{key}" for i in search(area, collection, when)]
 
 
 def signed(collection: str, images: list[Image]) -> list[Image]:

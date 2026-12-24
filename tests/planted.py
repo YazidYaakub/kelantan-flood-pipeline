@@ -34,6 +34,9 @@ HILLSIDE = np.s_[0:120, 100:116]  # and flattens it as much at the edge of the m
 FLOOD_ON_HILL = np.s_[30:50, 104:116]
 FIELD = np.s_[66:86, 40:70]  # smooth ground, always dark from the south but not from the north
 TREES = np.s_[8:11, 50:53]  # the height data includes treetops
+FOREST = np.s_[62:88, 82:92]  # hides whatever is under it
+TOWN = np.s_[98:106, 50:70]
+FLOODED_CLEARING = np.s_[20:60, 30:35]  # called forest, but water is in plain sight
 MISSING = np.s_[110:120, 0:40]
 
 
@@ -100,6 +103,8 @@ def inputs(folder: Path) -> Inputs:
     height[TREES] = 10
     water_seen = np.zeros((SIZE, SIZE), "uint8")
     water_seen[RIVER] = 100  # percent of the years it was water
+    land = np.full((SIZE, SIZE), 40, "uint8")  # cropland
+    land[FOREST], land[TOWN], land[FLOODED_CLEARING] = 10, 50, 10
     reference = np.zeros((SIZE, SIZE), "uint8")
     reference[REFERENCE_FLOOD] = 1
     excluded = np.zeros((SIZE, SIZE), "uint8")
@@ -115,5 +120,6 @@ def inputs(folder: Path) -> Inputs:
             write(folder / "height-west.tif", height[:, :50]),
             write(folder / "height-east.tif", height[:, 50:], first_col=50),
         ],
+        land_cover=[write(folder / "land.tif", land)],
         water_seen=[write(folder / "water.tif", water_seen)],
     )

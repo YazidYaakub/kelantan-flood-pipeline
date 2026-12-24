@@ -10,7 +10,7 @@
 
 **Flood map**: for one Pass, which Cells are flooded, dry or unknown.
 
-**Unknown**: a Cell where radar cannot tell, such as steep slopes, or where a Pass has no data. Unknown is never counted as dry.
+**Unknown**: a Cell where radar cannot tell, such as steep slopes and ground hidden by trees or buildings, or where a Pass has no data. Water in plain sight there still counts as flooded. Unknown is never counted as dry.
 
 **Permanent water**: rivers, lakes and sea that are there all year. Not flood.
 

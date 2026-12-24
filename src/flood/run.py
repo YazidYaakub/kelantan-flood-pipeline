@@ -20,6 +20,7 @@ DRY_SEASON = (8, 9, 10)  # months, just before the Monsoon
 SMOOTHING = 5  # Cells
 ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
 EVEN_OUT = 9  # Cells
+HIDDEN = (10, 50, 95)  # land cover: trees, buildings, mangroves. Radar cannot see under them
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
 
@@ -44,6 +45,7 @@ class Reference:
 class Inputs:
     images: list[Image]
     height: list[str]
+    land_cover: list[str]
     water_seen: list[str]
     reference: Reference
 
@@ -66,6 +68,8 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
     flooded = (signal < LOW_SIGNAL) & (signal - decibels(dry) < CLEAR_DROP)
     flooded = without_specks(flooded)
     result = np.where(flooded, FLOODED, DRY).astype("uint8")
+    hidden = np.isin(raster.read(area, inputs.land_cover, Resampling.nearest), HIDDEN)
+    result[hidden & ~flooded] = UNKNOWN
     result[raster.read(area, inputs.water_seen, Resampling.nearest) >= ALWAYS_WATER] = (
         PERMANENT_WATER
     )

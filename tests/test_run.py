@@ -78,3 +78,9 @@ def test_agreement_with_the_reference_counts_only_cells_both_can_judge(result):
     assert summary["agreement"]["only_ours"] == pytest.approx(1.5, abs=0.1)
     assert summary["agreement"]["only_reference"] == pytest.approx(1.5, abs=0.1)
     assert summary["agreement"]["overlap"] == pytest.approx(0.82, abs=0.01)
+
+
+@pytest.mark.parametrize("hidden", [planted.FOREST, planted.TOWN])
+def test_ground_hidden_by_trees_or_buildings_is_unknown_not_dry(result, hidden):
+    _, found, _, _ = result
+    assert (found[hidden] == UNKNOWN).all()
