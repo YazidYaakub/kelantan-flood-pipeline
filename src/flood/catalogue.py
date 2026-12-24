@@ -2,10 +2,13 @@
 
 import json
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from pathlib import Path
 
 from rasterio.warp import transform_bounds
 
+from flood import raster
 from flood.area import CELL, Area
 from flood.run import DRY_SEASON, Image, Inputs, Reference
 
@@ -13,6 +16,34 @@ API = "https://planetarycomputer.microsoft.com/api"
 MICROSOFT = f"{API}/stac/v1"
 COPERNICUS = "https://stac.eodc.eu/api/v1"  # the Global Flood Monitoring maps
 DIRECTIONS = {"ascending": "north", "descending": "south"}
+
+
+def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
+    """The Area's part of every image, downloaded once."""
+    found = find(area, day)
+
+    def keep(source: str) -> str:
+        name = source.split("?")[0].rsplit("/", 1)[-1]
+        # Radar files are all called the same; their folder tells them apart.
+        if "sentinel1" in source:
+            name = "-".join(source.split("?")[0].split("/")[-3::2])
+        return raster.keep(area, source, folder / area.name / name)
+
+    with ThreadPoolExecutor(6) as pool:
+        both = list(pool.map(lambda i: (keep(i.vh), keep(i.vv)), found.images))
+        return Inputs(
+            images=[
+                Image(i.name, i.day, i.direction, *files)
+                for i, files in zip(found.images, both, strict=True)
+            ],
+            height=list(pool.map(keep, found.height)),
+            land_cover=list(pool.map(keep, found.land_cover)),
+            water_seen=list(pool.map(keep, found.water_seen)),
+            reference=Reference(
+                flooded=list(pool.map(keep, found.reference.flooded)),
+                excluded=list(pool.map(keep, found.reference.excluded)),
+            ),
+        )
 
 
 def find(area: Area, day: date) -> Inputs:
@@ -25,6 +56,7 @@ def find(area: Area, day: date) -> Inputs:
             date.fromisoformat(item["properties"]["datetime"][:10]),
             DIRECTIONS[item["properties"]["sat:orbit_state"]],
             item["assets"]["vh"]["href"],
+            item["assets"]["vv"]["href"],
         )
         for when in (dry, whole_day)
         for item in search(area, "sentinel-1-rtc", when)
@@ -49,7 +81,7 @@ def files(area: Area, collection: str, asset: str, when: str | None = None) -> l
 
 def signed(collection: str, images: list[Image]) -> list[Image]:
     key = token(collection)
-    return [Image(i.name, i.day, i.direction, f"{i.file}?{key}") for i in images]
+    return [Image(i.name, i.day, i.direction, f"{i.vh}?{key}", f"{i.vv}?{key}") for i in images]
 
 
 def search(

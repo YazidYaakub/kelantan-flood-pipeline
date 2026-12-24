@@ -3,7 +3,13 @@ name = "kelantan-flood-pipeline"
 version = "0.1.0"
 description = "Flood maps of Kelantan from public radar images, and what the water reached"
 requires-python = ">=3.12,<3.13"
-dependencies = ["numpy>=2", "rasterio==1.5.1", "scipy>=1.14"]
+dependencies = [
+    "duckdb>=2.0.1",
+    "numpy>=2",
+    "psycopg[binary]>=3.3.11",
+    "rasterio==1.5.1",
+    "scipy>=1.14",
+]
 
 [dependency-groups]
 dev = ["pytest>=9", "ruff>=0.14"]

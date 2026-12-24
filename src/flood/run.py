@@ -13,8 +13,9 @@ from flood.area import CELL, Area
 
 DRY, FLOODED, PERMANENT_WATER, UNKNOWN = 0, 1, 2, 255
 
-# Fixed before any comparison with the Reference flood map.
-LOW_SIGNAL = -20  # dB: still water reflects radar away from the satellite
+# VH limits were fixed before any comparison with the Reference flood map. VV was added after
+# the first one showed wet fields mapped as flood; its limit is a textbook value, not a fitted one.
+LOW_SIGNAL = {"vh": -20, "vv": -15}  # dB: open water looks dark in both, wet fields only in VH
 CLEAR_DROP = -3  # dB: half the usual strength
 DRY_SEASON = (8, 9, 10)  # months, just before the Monsoon
 SMOOTHING = 5  # Cells
@@ -30,7 +31,8 @@ class Image:
     name: str
     day: date
     direction: str
-    file: str
+    vh: str  # the radar image comes in two types
+    vv: str
 
 
 @dataclass(frozen=True)
@@ -60,12 +62,15 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
             if i.direction == direction and i.day.year == day.year and i.day.month in DRY_SEASON
         }
     )
-    dry = np.nanmedian(
-        [raster.read(area, [i.file for i in inputs.images if i.day == d]) for d in dry_days],
-        axis=0,
-    )
-    signal = decibels(raster.read(area, [i.file for i in after]))
-    flooded = (signal < LOW_SIGNAL) & (signal - decibels(dry) < CLEAR_DROP)
+    flooded = np.ones((area.height, area.width), bool)
+    seen, judged = flooded.copy(), flooded.copy()
+    for kind, low in LOW_SIGNAL.items():
+        now = decibels(strength(area, inputs.images, day, kind))
+        dry = [strength(area, inputs.images, d, kind) for d in dry_days]
+        usual = decibels(np.nanmedian(dry, axis=0))
+        flooded &= (now < low) & (now - usual < CLEAR_DROP)
+        seen &= ~np.isnan(now)
+        judged &= ~np.isnan(now) & ~np.isnan(usual)
     flooded = without_specks(flooded)
     result = np.where(flooded, FLOODED, DRY).astype("uint8")
     hidden = np.isin(raster.read(area, inputs.land_cover, Resampling.nearest), HIDDEN)
@@ -73,7 +78,7 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
     result[raster.read(area, inputs.water_seen, Resampling.nearest) >= ALWAYS_WATER] = (
         PERMANENT_WATER
     )
-    result[np.isnan(signal) | np.isnan(dry)] = UNKNOWN
+    result[~judged] = UNKNOWN
     result[slope(raster.read(area, inputs.height)) > STEEP] = UNKNOWN
     raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
     names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER, "unknown": UNKNOWN}
@@ -81,7 +86,7 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
         "day": str(day),
         "direction": direction,
         "dry_days": [str(d) for d in dry_days],
-        "covered": float(1 - np.isnan(signal).mean()),
+        "covered": float(seen.mean()),
         "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
         "agreement": agreement(area, result, inputs.reference),
     }
@@ -103,14 +108,18 @@ def agreement(area: Area, ours: np.ndarray, reference: Reference) -> dict:
     return {**hectares, "overlap": hectares["both"] / either if either else None}
 
 
-def decibels(strength: np.ndarray) -> np.ndarray:
+def strength(area: Area, images: list[Image], day: date, kind: str) -> np.ndarray:
+    return raster.read(area, [getattr(i, kind) for i in images if i.day == day])
+
+
+def decibels(values: np.ndarray) -> np.ndarray:
     """Radar images are grainy, so each Cell takes the middle value of its neighbours."""
-    missing = np.isnan(strength)
+    missing = np.isnan(values)
     if missing.all():
-        return strength
+        return values
     # Fill gaps with the nearest Cell, or they would spread to their neighbours.
     nearest = ndimage.distance_transform_edt(missing, return_distances=False, return_indices=True)
-    smooth = ndimage.median_filter(strength[tuple(nearest)], SMOOTHING)
+    smooth = ndimage.median_filter(values[tuple(nearest)], SMOOTHING)
     smooth[missing] = np.nan
     return 10 * np.log10(np.maximum(smooth, 1e-6))
 

@@ -84,3 +84,8 @@ def test_agreement_with_the_reference_counts_only_cells_both_can_judge(result):
 def test_ground_hidden_by_trees_or_buildings_is_unknown_not_dry(result, hidden):
     _, found, _, _ = result
     assert (found[hidden] == UNKNOWN).all()
+
+
+def test_a_newly_planted_field_is_dry(result):
+    _, found, _, _ = result
+    assert (found[planted.PADDY] == DRY).all()

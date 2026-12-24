@@ -23,6 +23,7 @@ FIELD_DARK = 0.007  # about -21 dB
 REFERENCE_FLOOD = np.s_[20:60, 35:85]
 REFERENCE_EXCLUDED = np.s_[20:30, 0:120]
 GROUND, WATER = 0.040, 0.0025  # radar strength: about -14 dB and -26 dB
+VV_IS_STRONGER = 4  # times, so ground is -8 dB and water -20 dB
 OTHER_SIDE = 0.0125  # the same ground from the other Direction: -19 dB
 
 FLOOD = np.s_[20:60, 30:80]
@@ -37,6 +38,7 @@ TREES = np.s_[8:11, 50:53]  # the height data includes treetops
 FOREST = np.s_[62:88, 82:92]  # hides whatever is under it
 TOWN = np.s_[98:106, 50:70]
 FLOODED_CLEARING = np.s_[20:60, 30:35]  # called forest, but water is in plain sight
+PADDY = np.s_[2:18, 70:92]  # a newly planted field: dark in VH only, so it is not open water
 MISSING = np.s_[110:120, 0:40]
 
 
@@ -71,8 +73,13 @@ def write(path: Path, values: np.ndarray, nodata=None, first_col=0) -> str:
 def inputs(folder: Path) -> Inputs:
     """Dry season images from both Directions, then the flood seen from one of them."""
 
-    def image(name, day, direction, values):
-        return Image(name, day, direction, write(folder / f"{name}.tif", values, nodata=-32768))
+    def image(name, day, direction, vh, vv=None):
+        if vv is None:
+            vv = np.where(vh == -32768, vh, vh * VV_IS_STRONGER)
+        files = [
+            write(folder / f"{name}-{n}.tif", v, nodata=-32768) for n, v in (("vh", vh), ("vv", vv))
+        ]
+        return Image(name, day, direction, *files)
 
     def ground(strength, field=GROUND):
         values = np.full((SIZE, SIZE), strength, "float32")
@@ -96,7 +103,9 @@ def inputs(folder: Path) -> Inputs:
     for block in (FLOOD, SPECK, FLOOD_ON_HILL):
         flood[block] = WATER
     flood[MISSING] = -32768
-    images.append(image("flood", FLOOD_DAY, "south", flood))
+    flood_vv = np.where(flood == -32768, flood, flood * VV_IS_STRONGER)
+    flood[PADDY] = WATER
+    images.append(image("flood", FLOOD_DAY, "south", flood, flood_vv))
 
     height = np.zeros((SIZE, SIZE), "float32")
     height[HILL] = np.arange(1, 21) * 5.0  # climbs 5 m every 10 m: about 27 degrees

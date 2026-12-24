@@ -51,3 +51,29 @@ def write(area: Area, file: Path, values: np.ndarray, nodata) -> None:
             f.write(values, 1)
         with memory.open() as f:
             copy(f, file, driver="COG", compress="DEFLATE", overview_resampling="nearest")
+
+
+def keep(area: Area, source: str, file: Path) -> str:
+    """The Area's part of a remote image, saved once and reused."""
+    if not file.exists():
+        file.parent.mkdir(parents=True, exist_ok=True)
+        part = file.with_suffix(".part")
+        with rasterio.open(
+            part,
+            "w",
+            driver="GTiff",
+            width=area.width,
+            height=area.height,
+            count=1,
+            dtype="float32",
+            crs=area.crs,
+            transform=area.transform,
+            nodata=float("nan"),
+            tiled=True,
+            compress="ZSTD",
+            predictor=3,
+            discard_lsb=12,  # radar is far noisier than what this drops
+        ) as f:
+            f.write(read(area, [source]), 1)
+        part.rename(file)
+    return str(file)
