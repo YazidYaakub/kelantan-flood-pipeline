@@ -21,6 +21,7 @@ class Places:
     districts: str
     buildings: str
     roads: str
+    rivers: str
 
 
 def reached(

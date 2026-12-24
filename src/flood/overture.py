@@ -1,4 +1,4 @@
-"""Buildings, roads and districts of Kelantan from Overture Maps, kept as GeoParquet.
+"""Buildings, roads, rivers and districts of Kelantan from Overture Maps, kept as GeoParquet.
 
 Overture removes old releases, so the extract is saved under its release name.
 """
@@ -13,6 +13,7 @@ BOX = "bbox.xmin < 102.7 AND bbox.xmax > 101.2 AND bbox.ymin < 6.4 AND bbox.ymax
 
 
 def extract(folder: Path) -> None:
+    """Skips what is already saved."""
     folder.mkdir(parents=True, exist_ok=True)
     db = duckdb.connect()
     db.execute("INSTALL spatial; LOAD spatial; INSTALL httpfs; LOAD httpfs")
@@ -33,6 +34,7 @@ def extract(folder: Path) -> None:
         FROM areas JOIN kelantan USING (region) WHERE subtype = 'county' GROUP BY 1""",
     )
     for name, source, keep in (
+        ("rivers", "theme=base/type=water", "subtype IN ('river', 'canal')"),
         ("buildings", "theme=buildings/type=building", "true"),
         ("roads", "theme=transportation/type=segment", "subtype = 'road'"),
     ):
@@ -46,6 +48,8 @@ def extract(folder: Path) -> None:
 
 
 def save(db: duckdb.DuckDBPyConnection, file: Path, query: str) -> None:
+    if file.exists():
+        return
     db.execute(f"COPY ({query}) TO '{file}' (FORMAT parquet, COMPRESSION zstd)")
 
 

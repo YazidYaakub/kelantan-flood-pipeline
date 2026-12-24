@@ -4,14 +4,16 @@
 not worked out by the pipeline.
 """
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
 import numpy as np
 import rasterio
 from affine import Affine
+from rasterio.warp import transform
 
+from flood import rain
 from flood.area import Area
 from flood.run import Image, Inputs, Places, Reference
 
@@ -164,7 +166,9 @@ def places(folder: Path) -> Places:
         return str(file)
 
     road = f"LINESTRING({east} {south - 400},{east + 1200} {south - 400})"
+    river = f"LINESTRING({east + 1000} {south},{east + 1000} {south - 1200})"
     return Places(
+        rivers=save("rivers", [("river", "river", None, river)]),
         districts=save(
             "districts",
             [(None, None, "West", rectangle(0, 500)), (None, None, "East", rectangle(500, 1200))],
@@ -180,3 +184,23 @@ def places(folder: Path) -> Places:
         ),
         roads=save("roads", [("through the flood", "primary", None, road)]),
     )
+
+
+RAIN_BORDER = 50  # column: it rains to the west of it only
+
+
+def rainfall(folder: Path) -> Path:
+    """30 mm in the last three days and 1 mm before that, with two traps that must not count."""
+    middle = AREA.left + RAIN_BORDER * 10, AREA.top - SIZE * 5
+    (border,), (lat,) = transform(AREA.crs, "EPSG:4326", *([v] for v in middle))
+    wet = {date(2024, 11, d): 10 for d in (26, 27, 28)}
+    wet[date(2024, 11, 10)] = 1
+    wet[date(2024, 10, 29)] = 500  # 31 days before
+    wet[FLOOD_DAY] = 1000  # the day itself, which nobody could have known
+    folder.mkdir(parents=True)
+    for n in range(0, 33):
+        day = FLOOD_DAY - timedelta(n)
+        west = (day, border - 0.05, lat - 0.05, border, lat + 0.05, wet.get(day, 0))
+        east = (day, border, lat - 0.05, border + 0.05, lat + 0.05, 0)
+        rain.write([west, east], folder / f"{day}.parquet")
+    return folder

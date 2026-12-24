@@ -8,6 +8,7 @@ import planted
 import pytest
 import rasterio
 
+from flood import cells
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, run
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -120,3 +121,37 @@ def test_a_second_engine_counts_the_same(result):
     summary, _, _, _ = result
     assert summary["recount"]["buildings"] == 2
     assert summary["recount"]["road_km"] == pytest.approx(0.54, abs=0.002)
+
+
+@pytest.fixture(scope="module")
+def rows(result, tmp_path_factory):
+    folder = tmp_path_factory.mktemp("cells")
+    summary, _, _, _ = result
+    places = planted.places(folder)
+    out = summary["out"]
+    counts = cells.build(planted.AREA, places, planted.rainfall(folder / "rain"), out)
+    table = duckdb.sql(f"SELECT * FROM '{out}/cells/*/*.parquet'").df()
+    return counts, table.set_index(["row", "col"])
+
+
+def test_only_cells_that_could_be_judged_become_rows(result, rows):
+    _, found, _, _ = result
+    counts, table = rows
+    assert len(table) == np.isin(found, (DRY, FLOODED)).sum() == counts["2024-11-29"]
+    assert table.flooded.sum() == (found == FLOODED).sum()
+
+
+def test_each_cell_carries_facts_about_its_place(rows):
+    _, table = rows
+    cell = table.loc[(40, 40)]
+    assert (cell.flooded, cell.district, cell.land_cover) == (True, "West", 40)
+    assert (cell.height, cell.slope) == (0, 0)
+    assert cell.river_metres == pytest.approx(595)
+    assert table.loc[(40, 70)].district == "East"
+
+
+def test_rain_is_only_what_fell_before_the_pass(rows):
+    _, table = rows
+    west, east = table.loc[(65, 20)], table.loc[(65, 75)]
+    assert (west.rain_3_days, west.rain_30_days) == (30, 31)
+    assert (east.rain_3_days, east.rain_30_days) == (0, 0)

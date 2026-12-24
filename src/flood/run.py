@@ -75,13 +75,18 @@ def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict
         judged &= ~np.isnan(now) & ~np.isnan(usual)
     flooded = without_specks(flooded)
     result = np.where(flooded, FLOODED, DRY).astype("uint8")
-    hidden = np.isin(raster.read(area, inputs.land_cover, Resampling.nearest), HIDDEN)
+    ground = raster.read(area, inputs.height)
+    steepness = slope(ground)
+    cover = raster.read(area, inputs.land_cover, Resampling.nearest)
+    for name, values in (("height", ground), ("slope", steepness), ("land_cover", cover)):
+        raster.write(area, out / "land" / f"{name}.tif", values, nodata=float("nan"))
+    hidden = np.isin(cover, HIDDEN)
     result[hidden & ~flooded] = UNKNOWN
     result[raster.read(area, inputs.water_seen, Resampling.nearest) >= ALWAYS_WATER] = (
         PERMANENT_WATER
     )
     result[~judged] = UNKNOWN
-    result[slope(raster.read(area, inputs.height)) > STEEP] = UNKNOWN
+    result[steepness > STEEP] = UNKNOWN
     raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
     names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER, "unknown": UNKNOWN}
     return {
