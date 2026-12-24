@@ -24,13 +24,19 @@ def build(area: Area, out: Path, per_class: int) -> dict:
     db.execute(f"""
         CREATE VIEW usable AS SELECT * FROM read_parquet('{out}/cells/*/*.parquet')
         WHERE rain_30_days IS NOT NULL AND district IS NOT NULL""")
-    # A hash of the place and day picks Cells evenly over the map. The same number comes from
-    # each kind and each part of the split, as far as there are enough.
+    # A hash of the place and day picks Cells evenly over the map. Each part of the split gets
+    # as many dry Cells as flooded ones, however rare floods are. Otherwise a model that always
+    # says "dry" would look good.
     db.execute(f"""
-        CREATE TABLE wanted AS SELECT if(year(day) = {TEST_YEAR}, 'test', 'train') AS split,
-            flooded, (least(1.0, (1.1 * {per_class} + 1000) / count(*)) * {HIGHEST})::UBIGINT
-                AS highest
-        FROM usable GROUP BY ALL""")
+        CREATE TABLE wanted AS
+        SELECT split, flooded, take,
+            (least(1.0, (1.1 * take + 1000) / there) * {HIGHEST})::UBIGINT AS highest
+        FROM (
+            SELECT *, least({per_class}, min(there) OVER (PARTITION BY split)) AS take
+            FROM (
+                SELECT if(year(day) = {TEST_YEAR}, 'test', 'train') AS split, flooded,
+                    count(*) AS there
+                FROM usable GROUP BY ALL))""")
     db.execute(f"""
         COPY (
             SELECT day, "row", col, flooded, split, district, {", ".join(FACTS)},
@@ -43,7 +49,7 @@ def build(area: Area, out: Path, per_class: int) -> dict:
             -- Most rows can be passed over at once, instead of sorting billions of them.
             JOIN wanted USING (split, flooded) WHERE lot <= highest
             QUALIFY row_number() OVER (PARTITION BY split, flooded ORDER BY lot, "row", col)
-                <= {per_class}
+                <= take
             ORDER BY day, "row", col
         ) TO '{file}' (FORMAT parquet, COMPRESSION zstd)""")
     rows = db.execute(f"""

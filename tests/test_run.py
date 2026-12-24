@@ -204,6 +204,17 @@ def test_the_dataset_is_balanced_versioned_and_split_by_year(result, rows):
     assert dataset.build(planted.AREA, out, per_class=300)["version"] == made["version"]
 
 
+def test_the_dataset_stays_balanced_when_floods_are_rare(result, rows):
+    summary, _, _, _ = result
+    # Far more is asked for than there is flooded ground: about 2,000 Cells.
+    made = dataset.build(planted.AREA, summary["out"], per_class=5_000)
+    flooded, dry = (
+        sum(part["rows"] for part in made["by_split"] if part["flooded"] is kind)
+        for kind in (True, False)
+    )
+    assert flooded == dry == pytest.approx(2_000, abs=20)
+
+
 def test_the_whole_run_passes_the_checker(result, rows):
     summary, _, _, _ = result
     out = summary["out"]
