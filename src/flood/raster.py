@@ -53,7 +53,7 @@ def write(area: Area, file: Path, values: np.ndarray, nodata) -> None:
             copy(f, file, driver="COG", compress="DEFLATE", overview_resampling="nearest")
 
 
-def keep(area: Area, source: str, file: Path) -> str:
+def keep(area: Area, source: str, file: Path, resampling: Resampling) -> str:
     """The Area's part of a remote image, saved once and reused."""
     if not file.exists():
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -74,6 +74,6 @@ def keep(area: Area, source: str, file: Path) -> str:
             predictor=3,
             discard_lsb=12,  # radar is far noisier than what this drops
         ) as f:
-            f.write(read(area, [source]), 1)
+            f.write(read(area, [source], resampling), 1)
         part.rename(file)
     return str(file)

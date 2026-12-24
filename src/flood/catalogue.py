@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 
+from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
 
 from flood import raster
@@ -22,12 +23,16 @@ def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
     """The Area's part of every image, downloaded once."""
     found = find(area, day)
 
-    def keep(source: str) -> str:
+    def keep(source: str, resampling=Resampling.bilinear) -> str:
         name = source.split("?")[0].rsplit("/", 1)[-1]
         # Radar files are all called the same; their folder tells them apart.
         if "sentinel1" in source:
             name = "-".join(source.split("?")[0].split("/")[-3::2])
-        return raster.keep(area, source, folder / area.name / name)
+        return raster.keep(area, source, folder / area.name / name, resampling)
+
+    def keep_codes(source: str) -> str:
+        """For maps whose values are codes, which must never be averaged."""
+        return keep(source, Resampling.nearest)
 
     with ThreadPoolExecutor(6) as pool:
         both = list(pool.map(lambda i: (keep(i.vh), keep(i.vv)), found.images))
@@ -37,11 +42,11 @@ def fetch_inputs(area: Area, day: date, folder: Path) -> Inputs:
                 for i, files in zip(found.images, both, strict=True)
             ],
             height=list(pool.map(keep, found.height)),
-            land_cover=list(pool.map(keep, found.land_cover)),
-            water_seen=list(pool.map(keep, found.water_seen)),
+            land_cover=list(pool.map(keep_codes, found.land_cover)),
+            water_seen=list(pool.map(keep_codes, found.water_seen)),
             reference=Reference(
-                flooded=list(pool.map(keep, found.reference.flooded)),
-                excluded=list(pool.map(keep, found.reference.excluded)),
+                flooded=list(pool.map(keep_codes, found.reference.flooded)),
+                excluded=list(pool.map(keep_codes, found.reference.excluded)),
             ),
         )
 
