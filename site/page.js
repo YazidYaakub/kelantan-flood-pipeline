@@ -1,0 +1,189 @@
+"use strict";
+const $ = (id) => document.getElementById(id);
+const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const share = (v) => `${Math.round(v * 100)}%`;
+const longDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
+const shortDay = (d) => `${Number(d.slice(8))} ${d.slice(5, 7) === "11" ? "Nov" : "Dec"} ${d.slice(0, 4)}`;
+const SVG = "http://www.w3.org/2000/svg";
+
+function add(parent, tag, attributes = {}, text) {
+  const e = parent.namespaceURI === SVG ? document.createElementNS(SVG, tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  parent.append(e);
+  return e;
+}
+
+function start(run) {
+  const passes = run.passes.map((p) => {
+    const districts = Object.entries(p.districts).map(([name, d]) => ({ name, ...d }));
+    const sum = (k) => districts.reduce((a, d) => a + d[k], 0);
+    return { ...p, list: districts, buildings: sum("buildings"), km: sum("road_km"), flooded: p.hectares.flooded };
+  });
+  const most = (list, key) => list.reduce((a, b) => (b[key] > a[key] ? b : a));
+  const years = [...new Set(passes.map((p) => p.day.slice(0, 4)))];
+  const peaks = Object.fromEntries(years.map((y) => [y, most(passes.filter((p) => p.day.startsWith(y)), "flooded").day]));
+  const names = passes[0].list.map((d) => [d.name, Math.max(...passes.map((p) => p.list.find((x) => x.name === d.name).buildings))])
+    .sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n]) => n);
+  const widest = Math.max(...passes.flatMap((p) => p.list.map((d) => d.buildings)));
+  const last = passes.length - 1;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const HOLD = 1.5, FADE = 0.5; // seconds a date is shown, and the part of it spent fading in
+
+  let view = Object.keys(run.views)[0], images = [], at = calm ? passes.findIndex((p) => p.day === run.peak) : 0;
+  let playing = false, clock = 0, drawn = -1, before = 0;
+
+  for (const name of names) {
+    const li = add($("districts"), "li");
+    add(li, "span", {}, name);
+    add(li, "i");
+    add(li, "b");
+  }
+
+  function show(name) {
+    view = name;
+    const { width, height, districts } = run.views[view];
+    $("frames").replaceChildren();
+    add($("frames"), "img", { src: `data/${view}/land.webp`, alt: "" });
+    images = passes.map((p) => add($("frames"), "img", { src: `data/${view}/${p.day}.webp`, alt: "", style: "opacity:0" }));
+    const svg = $("borders");
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    for (const d of districts) add(svg, "path", { d: d.path });
+    const size = (width / $("map").clientWidth) * (innerWidth < 820 ? 11 : 14);
+    for (const d of districts) {
+      if (d.x > 0 && d.x < width && d.y > size && d.y < height - size) add(svg, "text", { x: d.x, y: d.y, "font-size": size }, d.name);
+    }
+    for (const b of $("views").children) b.setAttribute("aria-checked", b.dataset.view === view);
+    fade(1);
+  }
+
+  function fade(part) {
+    images.forEach((img, i) => { img.style.opacity = i === at ? part : i === at - 1 && part < 1 ? 1 - part : 0; });
+  }
+
+  function strip() {
+    const svg = $("strip"), W = svg.clientWidth || $("replay").clientWidth, H = 110, base = H - 40;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.style.height = `${H}px`;
+    svg.replaceChildren();
+    const slot = W / passes.length, top = Math.max(...passes.map((p) => p.flooded));
+    passes.forEach((p, i) => {
+      const x = slot * i + 1, w = slot - 2, h = Math.max(2, (p.flooded / top) * (base - 6));
+      add(svg, "rect", { class: "base", x, y: base, width: w, height: 1 });
+      add(svg, "rect", { class: "bar", x, y: base - h, width: w, height: h, rx: Math.min(3, h / 2) });
+      if (slot > 52) add(svg, "text", { x: x + w / 2, y: base + 17, "text-anchor": "middle" }, shortDay(p.day).slice(0, -5));
+      if (i === 0 || p.day.slice(0, 4) !== passes[i - 1].day.slice(0, 4)) add(svg, "text", { class: "year", x, y: H - 4 }, p.day.slice(0, 4));
+    });
+    mark();
+  }
+  const mark = () => $("strip").querySelectorAll(".bar").forEach((b, i) => b.classList.toggle("now", i === at));
+
+  function caption(p) {
+    const y = p.day.slice(0, 4), previous = passes[at - 1];
+    if (p.day === run.peak) return "The largest flood of the three monsoons.";
+    if (p.day === peaks[y]) return `The largest flood of the ${y} monsoon.`;
+    if (!previous || previous.day.slice(0, 4) !== y) return `The ${y} monsoon begins.`;
+    const change = p.flooded / Math.max(previous.flooded, 1);
+    if (change > 1.25) return "The water is spreading.";
+    if (change < 0.8) return "The water is draining away.";
+    return "Little has changed since the last pass.";
+  }
+
+  function draw() {
+    if (drawn !== at) {
+      drawn = at;
+      const p = passes[at];
+      $("day").textContent = longDay(p.day);
+      $("says").textContent = caption(p);
+      $("counters").replaceChildren();
+      for (const [name, value] of [["Hectares flooded", whole.format(p.flooded)], ["Buildings reached", whole.format(p.buildings)], ["Road reached", `${whole.format(p.km)} km`]]) {
+        const group = add($("counters"), "div");
+        add(group, "dt", {}, name);
+        add(group, "dd", {}, value);
+      }
+      names.forEach((name, i) => {
+        const n = p.list.find((d) => d.name === name).buildings, li = $("districts").children[i];
+        li.children[1].style.width = `${(n / widest) * 100}%`;
+        li.children[2].textContent = whole.format(n);
+      });
+      $("seek").value = at;
+      $("seek").setAttribute("aria-valuetext", `${longDay(p.day)}, ${whole.format(p.flooded)} hectares flooded`);
+      mark();
+    }
+    fade(calm ? 1 : Math.min(1, playing ? clock / FADE : 1));
+    $("play").textContent = playing ? "Pause" : at === last ? "Play again" : "Play";
+  }
+
+  function tick(now) {
+    if (!playing) return;
+    clock += Math.min(Math.max(now - before, 0) / 1000, 0.1);
+    before = now;
+    const big = passes[at].day === peaks[passes[at].day.slice(0, 4)];
+    if (clock >= (big ? HOLD * 2 : HOLD)) {
+      if (at === last) playing = false;
+      else { at += 1; clock = 0; }
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  const play = () => {
+    if (at === last) at = 0;
+    playing = true;
+    clock = 0;
+    before = performance.now();
+    draw();
+    requestAnimationFrame(tick);
+  };
+
+  $("play").addEventListener("click", () => { if (playing) { playing = false; draw(); } else play(); });
+  $("seek").max = last;
+  $("seek").addEventListener("input", (e) => { playing = false; at = Number(e.target.value); draw(); });
+  const labels = { north: "Northern plain", state: "All of Kelantan" };
+  if (Object.keys(run.views).length > 1) {
+    for (const name of Object.keys(run.views)) {
+      add($("views"), "button", { type: "button", role: "radio", "data-view": name }, labels[name]).addEventListener("click", () => { show(name); draw(); });
+    }
+  } else $("views").hidden = true;
+
+  $("replay").hidden = false;
+  show(view);
+  strip();
+  draw();
+  let width = innerWidth;
+  addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; show(view); strip(); } });
+  if (!calm) Promise.all(images.map((i) => i.decode().catch(() => {}))).then(play);
+  rest(run, passes);
+}
+
+function rest(run, passes) {
+  const peak = passes.find((p) => p.day === run.peak).hectares;
+  const land = peak.dry + peak.flooded + peak.unknown;
+  $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of the land shown. The rest is called unknown, not dry, so the real flood was larger than this.`;
+
+  const body = $("official").tBodies[0];
+  let none = 0;
+  for (const p of passes) {
+    const a = p.agreement, theirs = (a.both ?? 0) + (a.only_reference ?? 0);
+    if (theirs < 100) { none += 1; continue; }
+    const tr = add(body, "tr");
+    add(tr, "td", {}, shortDay(p.day));
+    for (const v of [whole.format(theirs), share(a.both / theirs), whole.format(a.only_ours)]) add(tr, "td", { class: "n" }, v);
+  }
+  $("extra").textContent = `${none} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above.`;
+
+  const rows = Object.values(run.cells).reduce((a, c) => a + c.rows, 0);
+  $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).`;
+  if (!run.model) { $("model-table").hidden = $("model-note").hidden = true; return; }
+  for (const [name, key] of [["A simple model (logistic regression)", "model"], ["“Low ground floods”, no model", "low_ground_rule"], ["Guessing", "guessing"]]) {
+    const tr = add($("model").tBodies[0], "tr");
+    add(tr, "td", {}, name);
+    add(tr, "td", { class: "n" }, share(run.model[key].accuracy));
+    add(tr, "td", { class: "n" }, run.model[key].auc.toFixed(2));
+  }
+}
+
+fetch("data/results.json")
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`))))
+  .then((run) => { start(run); $("rest").hidden = false; })
+  .catch((e) => { $("error").textContent = `The results could not be loaded (${e.message}).`; $("error").hidden = false; });

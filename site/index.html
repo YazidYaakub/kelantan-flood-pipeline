@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Kelantan floods from space</title>
+<meta name="description" content="Three monsoons of floods in Kelantan, Malaysia, mapped from satellite radar, with the buildings and roads the water reached.">
+<link rel="canonical" href="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kelantan floods from space">
+<meta property="og:description" content="Three monsoons of floods in Kelantan, Malaysia, mapped from satellite radar, with the buildings and roads the water reached.">
+<meta property="og:url" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
+<meta property="og:image" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Kelantan floods from space</h1>
+    <p class="lede">Radar satellites see through monsoon cloud. This pipeline turns their images into flood maps of Kelantan, Malaysia, and counts the buildings and roads the water reached.</p>
+    <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a></p>
+    <p id="error" role="alert" hidden></p>
+  </header>
+
+  <section id="replay" aria-label="Flood maps by date" hidden>
+    <div id="map">
+      <div class="picture"><div id="frames"></div><svg id="borders" aria-hidden="true"></svg></div>
+      <ul class="key">
+        <li><i class="wet"></i>Flood water</li>
+        <li><i class="seen"></i>Radar can see the ground</li>
+        <li><i class="hidden-land"></i>Hidden by trees or buildings</li>
+      </ul>
+    </div>
+    <div class="side">
+      <h2 id="day"></h2>
+      <p id="says"></p>
+      <dl id="counters"></dl>
+      <h3>Buildings reached, by district</h3>
+      <ol id="districts"></ol>
+      <div class="controls">
+        <button id="play" type="button">Play</button>
+        <div id="views" role="radiogroup" aria-label="Part of the map"></div>
+      </div>
+    </div>
+    <div class="timeline">
+      <svg id="strip" aria-hidden="true"></svg>
+      <input id="seek" type="range" min="0" step="1" value="0" aria-label="Date">
+    </div>
+    <p class="note">Each bar is one satellite pass, as tall as the area flooded that day. Drag across them to pick a date. Passes are about 6 days apart, so what happened in between is not shown.</p>
+  </section>
+
+  <div id="rest" hidden>
+    <section>
+      <h2>What this cannot see</h2>
+      <p id="blind"></p>
+      <p>"Reached" means flood water was mapped within 20 metres of a building or road. It is an estimate, and does not mean damaged. Some wet rice fields are still mapped as flood, mostly before the main floods. This is a demo, not a warning service: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
+    </section>
+
+    <section>
+      <h2>Compared with the official map</h2>
+      <p>The Copernicus emergency service maps floods from the same images with its own methods. "Found" is how much of its flood this pipeline also mapped, on ground both can judge.</p>
+      <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th></tr></thead><tbody></tbody></table></div>
+      <p id="extra" class="note"></p>
+    </section>
+
+    <section>
+      <h2>Data for machine learning</h2>
+      <p id="dataset"></p>
+      <div class="scroll" id="model-table"><table id="model"><thead><tr><th>Tested on the 2026 monsoon</th><th class="n">Correct</th><th class="n">AUC</th></tr></thead><tbody></tbody></table></div>
+      <p class="note" id="model-note">AUC is the chance that a flooded cell gets a higher score than a dry one. 0.5 is a coin toss.</p>
+    </section>
+  </div>
+
+  <footer>
+    <p>Contains modified Copernicus Sentinel data and Copernicus Emergency Management Service information. Land cover © ESA WorldCover. Permanent water: EC JRC/Google. Rainfall: Climate Hazards Center, UC Santa Barbara. Buildings, roads and districts © OpenStreetMap contributors, Overture Maps Foundation. <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline#data">All sources and licences</a>.</p>
+  </footer>
+</main>
+<script src="page.js"></script>
+</body>
+</html>

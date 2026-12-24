@@ -3,6 +3,7 @@
 python -m flood places                        save buildings, roads, rivers and districts
 python -m flood map AREA YEAR DIRECTION       Flood maps of one Monsoon from one Direction
 python -m flood cells AREA            match judged Cells with their place and rain
+    python -m flood page AREA                     pictures and numbers for the web page
 """
 
 import argparse
@@ -67,6 +68,13 @@ def finish(area: str) -> int:
     return checker.report(out / "results.json")
 
 
+def page(area: str) -> None:
+    from flood import page
+    from flood.catalogue import kept_places
+
+    page.build(AREAS[area], kept_places(DATA), OUT / area, Path("site"))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="flood", description=__doc__)
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
@@ -76,11 +84,13 @@ if __name__ == "__main__":
     step.add_argument("area", choices=AREAS)
     step.add_argument("year", type=int)
     step.add_argument("direction", choices=["north", "south"])
-    for name in ("land", "cells", "finish"):
+    for name in ("land", "cells", "finish", "page"):
         steps.add_parser(name).add_argument("area", choices=AREAS)
     args = parser.parse_args()
     if args.step == "places":
         places()
+    elif args.step == "page":
+        page(args.area)
     elif args.step == "land":
         land(args.area)
     elif args.step == "map":
