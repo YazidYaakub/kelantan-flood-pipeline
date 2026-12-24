@@ -1,0 +1,68 @@
+"""Finds public images in Microsoft's Planetary Computer. No account needed."""
+
+import json
+import urllib.request
+from datetime import date
+
+from rasterio.warp import transform_bounds
+
+from flood.area import CELL, Area
+from flood.run import DRY_SEASON, Image, Inputs
+
+API = "https://planetarycomputer.microsoft.com/api"
+DIRECTIONS = {"ascending": "north", "descending": "south"}
+
+
+def find(area: Area, day: date) -> Inputs:
+    """The images of one Pass and its Dry season, with the ground's height and usual water."""
+    dry = f"{day.year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{day.year}-{DRY_SEASON[-1]}-31T23:59:59Z"
+    images = [
+        Image(
+            item["id"],
+            date.fromisoformat(item["properties"]["datetime"][:10]),
+            DIRECTIONS[item["properties"]["sat:orbit_state"]],
+            item["assets"]["vh"]["href"],
+        )
+        for when in (dry, f"{day}T00:00:00Z/{day}T23:59:59Z")
+        for item in search(area, "sentinel-1-rtc", when)
+    ]
+    return Inputs(
+        images=signed("sentinel-1-rtc", images),
+        height=files(area, "cop-dem-glo-30", "data"),
+        water_seen=files(area, "jrc-gsw", "occurrence"),
+    )
+
+
+def files(area: Area, collection: str, asset: str) -> list[str]:
+    key = token(collection)
+    return [f"{i['assets'][asset]['href']}?{key}" for i in search(area, collection)]
+
+
+def signed(collection: str, images: list[Image]) -> list[Image]:
+    key = token(collection)
+    return [Image(i.name, i.day, i.direction, f"{i.file}?{key}") for i in images]
+
+
+def search(area: Area, collection: str, when: str | None = None) -> list[dict]:
+    right, bottom = area.left + area.width * CELL, area.top - area.height * CELL
+    box = transform_bounds(area.crs, "EPSG:4326", area.left, bottom, right, area.top)
+    query = {"collections": [collection], "bbox": box, "limit": 250}
+    if when:
+        query["datetime"] = when
+    request = urllib.request.Request(
+        f"{API}/stac/v1/search", json.dumps(query).encode(), {"Content-Type": "application/json"}
+    )
+    found = fetch(request)
+    if any(link["rel"] == "next" for link in found["links"]):
+        raise RuntimeError(f"{collection}: more than one page of results")
+    return sorted(found["features"], key=lambda item: item["id"])
+
+
+def token(collection: str) -> str:
+    """A short-lived key that Microsoft hands to anyone who asks."""
+    return fetch(f"{API}/sas/v1/token/{collection}")["token"]
+
+
+def fetch(request) -> dict:
+    with urllib.request.urlopen(request, timeout=90) as response:
+        return json.load(response)

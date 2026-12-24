@@ -1,0 +1,99 @@
+"""A made-up piece of land with a Planted flood, so the right answer is known.
+
+120 by 120 Cells of ordinary ground. Every answer below was drawn by hand here,
+not worked out by the pipeline.
+"""
+
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+import rasterio
+
+from flood.area import Area
+from flood.run import Image, Inputs
+
+SIZE = 120
+AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE)
+FLOOD_DAY = date(2024, 11, 29)
+
+FIELD_DARK = 0.007  # about -21 dB
+GROUND, WATER = 0.040, 0.0025  # radar strength: about -14 dB and -26 dB
+OTHER_SIDE = 0.0125  # the same ground from the other Direction: -19 dB
+
+FLOOD = np.s_[20:60, 30:80]
+RIVER = np.s_[90:96, 0:120]
+SPECK = np.s_[70:76, 10:16]  # 0.36 hectares: too small to trust
+HILL = np.s_[0:120, 100:120]
+FLOOD_ON_HILL = np.s_[30:50, 104:116]
+FIELD = np.s_[66:86, 40:70]  # smooth ground, always dark from the south but not from the north
+MISSING = np.s_[110:120, 0:40]
+
+
+def corners(block, reach=2) -> np.ndarray:
+    """Cells at a block's corners. Smoothing may round these off, so they are not judged."""
+    mask = np.zeros((SIZE, SIZE), bool)
+    rows, cols = block
+    for r in (rows.start, rows.stop - reach):
+        for c in (cols.start, cols.stop - reach):
+            mask[r : r + reach, c : c + reach] = True
+    return mask
+
+
+def write(path: Path, values: np.ndarray, nodata=None) -> str:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with rasterio.open(
+        path,
+        "w",
+        driver="GTiff",
+        width=values.shape[1],
+        height=values.shape[0],
+        count=1,
+        dtype=values.dtype,
+        crs=AREA.crs,
+        transform=AREA.transform,
+        nodata=nodata,
+    ) as f:
+        f.write(values, 1)
+    return str(path)
+
+
+def inputs(folder: Path) -> Inputs:
+    """Dry season images from both Directions, then the flood seen from one of them."""
+
+    def image(name, day, direction, values):
+        return Image(name, day, direction, write(folder / f"{name}.tif", values, nodata=-32768))
+
+    def ground(strength, field=GROUND):
+        values = np.full((SIZE, SIZE), strength, "float32")
+        values[RIVER] = WATER
+        values[FIELD] = field
+        return values
+
+    images = []
+    for i in range(3):
+        images.append(
+            image(f"dry-south-{i}", date(2024, 9, 1 + 12 * i), "south", ground(GROUND, FIELD_DARK))
+        )
+        images.append(
+            image(f"dry-north-{i}", date(2024, 9, 3 + 12 * i), "north", ground(OTHER_SIDE))
+        )
+    images.append(image("dry-north-3", date(2024, 10, 9), "north", ground(OTHER_SIDE)))
+    # One dry day was wet after a storm. The middle value must ignore it.
+    images.append(image("dry-storm", date(2024, 10, 20), "south", np.full_like(ground(0), WATER)))
+
+    flood = ground(GROUND, FIELD_DARK)
+    for block in (FLOOD, SPECK, FLOOD_ON_HILL):
+        flood[block] = WATER
+    flood[MISSING] = -32768
+    images.append(image("flood", FLOOD_DAY, "south", flood))
+
+    height = np.zeros((SIZE, SIZE), "float32")
+    height[HILL] = np.arange(1, 21) * 5.0  # climbs 5 m every 10 m: about 27 degrees
+    water_seen = np.zeros((SIZE, SIZE), "uint8")
+    water_seen[RIVER] = 100  # percent of the years it was water
+    return Inputs(
+        images=images,
+        height=[write(folder / "height.tif", height)],
+        water_seen=[write(folder / "water.tif", water_seen)],
+    )

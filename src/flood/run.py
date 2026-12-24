@@ -1,0 +1,96 @@
+"""Makes the Flood map of one Pass by comparing it with the Dry image."""
+
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+import numpy as np
+from rasterio.enums import Resampling
+from scipy import ndimage
+
+from flood import raster
+from flood.area import CELL, Area
+
+DRY, FLOODED, PERMANENT_WATER, UNKNOWN = 0, 1, 2, 255
+
+# Fixed before any comparison with the Reference flood map.
+LOW_SIGNAL = -20  # dB: still water reflects radar away from the satellite
+CLEAR_DROP = -3  # dB: half the usual strength
+DRY_SEASON = (8, 9, 10)  # months, just before the Monsoon
+SMOOTHING = 5  # Cells
+ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
+SMALLEST = 50  # Cells, half a hectare
+STEEP = 10  # degrees: hillsides cast radar shadows that look like water
+
+
+@dataclass(frozen=True)
+class Image:
+    name: str
+    day: date
+    direction: str
+    file: str
+
+
+@dataclass(frozen=True)
+class Inputs:
+    images: list[Image]
+    height: list[str]
+    water_seen: list[str]
+
+
+def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
+    after = [i for i in inputs.images if i.day == day]
+    direction = after[0].direction
+    dry_days = sorted(
+        {
+            i.day
+            for i in inputs.images
+            if i.direction == direction and i.day.year == day.year and i.day.month in DRY_SEASON
+        }
+    )
+    dry = np.nanmedian(
+        [raster.read(area, [i.file for i in inputs.images if i.day == d]) for d in dry_days],
+        axis=0,
+    )
+    signal = decibels(raster.read(area, [i.file for i in after]))
+    flooded = (signal < LOW_SIGNAL) & (signal - decibels(dry) < CLEAR_DROP)
+    flooded = without_specks(flooded)
+    result = np.where(flooded, FLOODED, DRY).astype("uint8")
+    result[raster.read(area, inputs.water_seen, Resampling.nearest) >= ALWAYS_WATER] = (
+        PERMANENT_WATER
+    )
+    result[np.isnan(signal) | np.isnan(dry)] = UNKNOWN
+    result[slope(raster.read(area, inputs.height)) > STEEP] = UNKNOWN
+    raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
+    names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER, "unknown": UNKNOWN}
+    return {
+        "day": str(day),
+        "direction": direction,
+        "dry_days": [str(d) for d in dry_days],
+        "covered": float(1 - np.isnan(signal).mean()),
+        "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
+    }
+
+
+def decibels(strength: np.ndarray) -> np.ndarray:
+    """Radar images are grainy, so each Cell takes the middle value of its neighbours."""
+    missing = np.isnan(strength)
+    if missing.all():
+        return strength
+    # Fill gaps with the nearest Cell, or they would spread to their neighbours.
+    nearest = ndimage.distance_transform_edt(missing, return_distances=False, return_indices=True)
+    smooth = ndimage.median_filter(strength[tuple(nearest)], SMOOTHING)
+    smooth[missing] = np.nan
+    return 10 * np.log10(np.maximum(smooth, 1e-6))
+
+
+def slope(height: np.ndarray) -> np.ndarray:
+    down, across = np.gradient(height, CELL)
+    return np.degrees(np.arctan(np.hypot(down, across)))
+
+
+def without_specks(flooded: np.ndarray) -> np.ndarray:
+    patches, _ = ndimage.label(flooded, np.ones((3, 3)))
+    size = np.bincount(patches.ravel())
+    size[0] = 0  # the ground between patches
+    return size[patches] >= SMALLEST
