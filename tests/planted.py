@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 import rasterio
+from affine import Affine
 
 from flood.area import Area
 from flood.run import Image, Inputs
@@ -40,7 +41,7 @@ def corners(block, reach=2) -> np.ndarray:
     return mask
 
 
-def write(path: Path, values: np.ndarray, nodata=None) -> str:
+def write(path: Path, values: np.ndarray, nodata=None, first_col=0) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(
         path,
@@ -51,7 +52,7 @@ def write(path: Path, values: np.ndarray, nodata=None) -> str:
         count=1,
         dtype=values.dtype,
         crs=AREA.crs,
-        transform=AREA.transform,
+        transform=AREA.transform * Affine.translation(first_col, 0),
         nodata=nodata,
     ) as f:
         f.write(values, 1)
@@ -94,6 +95,10 @@ def inputs(folder: Path) -> Inputs:
     water_seen[RIVER] = 100  # percent of the years it was water
     return Inputs(
         images=images,
-        height=[write(folder / "height.tif", height)],
+        # Height comes in tiles that do not say which Cells they cover, as the real ones do.
+        height=[
+            write(folder / "height-west.tif", height[:, :50]),
+            write(folder / "height-east.tif", height[:, 50:], first_col=50),
+        ],
         water_seen=[write(folder / "water.tif", water_seen)],
     )

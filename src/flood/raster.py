@@ -24,11 +24,11 @@ def read(area: Area, files: list[str], resampling=Resampling.bilinear) -> np.nda
                 width=area.width,
                 height=area.height,
                 resampling=resampling,
-                add_alpha=src.nodata is None,
+                dtype="float32",
+                nodata=float("nan"),  # marks what lies outside the file, which it may not say
             ) as vrt,
         ):
-            values = vrt.read(1).astype("float32")
-            values[vrt.read_masks(1) == 0] = np.nan
+            values = vrt.read(1)
         grid = np.where(np.isnan(grid), values, grid)
     return grid
 
