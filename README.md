@@ -82,7 +82,7 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 
 ## Limits
 
-- Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, nearly all of it on the northern plain. Real flooding was larger than what is mapped here.
+- Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, most of it on the northern plain. Real flooding was larger than what is mapped here.
 - "Reached" means flood water was mapped within 20 metres. It is an estimate, and does not mean damaged.
 - Some wet rice fields are still mapped as flood, mostly before the main floods.
 - The satellite passes every 6 days or so. Floods that came and went in between are missed.
