@@ -1,0 +1,2451 @@
+{
+ "version": 1,
+ "area": "kelantan",
+ "places": "2026-12-16.0",
+ "passes": [
+  {
+   "day": "2024-11-11",
+   "direction": "south",
+   "dry_days": [
+    "2024-08-07",
+    "2024-08-19",
+    "2024-09-12",
+    "2024-09-24",
+    "2024-10-06",
+    "2024-10-18",
+    "2024-10-30"
+   ],
+   "covered": 0.9983689983041073,
+   "partial": false,
+   "hectares": {
+    "dry": 87794.97,
+    "flooded": 110.3,
+    "permanent_water": 5079.29,
+    "unknown": 1414003.45
+   },
+   "agreement": {
+    "judged": 33030.76,
+    "both": 0.0,
+    "only_ours": 98.66,
+    "only_reference": 0.0,
+    "overlap": 0.0
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 2,
+     "road_km": 0.305,
+     "flooded_hectares": 10.08
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.29
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 9,
+     "road_km": 1.091,
+     "flooded_hectares": 48.35
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.125,
+     "flooded_hectares": 12.26
+    },
+    "Pasir Mas": {
+     "buildings": 3,
+     "road_km": 0.0,
+     "flooded_hectares": 8.93
+    },
+    "Pasir Puteh": {
+     "buildings": 3,
+     "road_km": 0.179,
+     "flooded_hectares": 12.12
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.138,
+     "flooded_hectares": 1.7
+    },
+    "Tumpat": {
+     "buildings": 2,
+     "road_km": 0.191,
+     "flooded_hectares": 16.57
+    }
+   },
+   "recount": {
+    "buildings": 19,
+    "road_km": 2.03
+   },
+   "made_from": "8a8a5b1c7ceb0058"
+  },
+  {
+   "day": "2024-11-17",
+   "direction": "north",
+   "dry_days": [
+    "2024-08-01",
+    "2024-08-13",
+    "2024-09-06",
+    "2024-09-18",
+    "2024-10-12",
+    "2024-10-24"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 87735.64,
+    "flooded": 171.23,
+    "permanent_water": 5079.29,
+    "unknown": 1414001.85
+   },
+   "agreement": {
+    "judged": 33000.6,
+    "both": 2.33,
+    "only_ours": 153.21,
+    "only_reference": 0.51,
+    "overlap": 0.01493111182313361
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 7,
+     "road_km": 0.26,
+     "flooded_hectares": 13.23
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.8
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 13,
+     "road_km": 1.759,
+     "flooded_hectares": 66.78
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 6,
+     "road_km": 0.166,
+     "flooded_hectares": 12.38
+    },
+    "Pasir Mas": {
+     "buildings": 5,
+     "road_km": 0.249,
+     "flooded_hectares": 24.62
+    },
+    "Pasir Puteh": {
+     "buildings": 3,
+     "road_km": 0.26,
+     "flooded_hectares": 39.13
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.08,
+     "flooded_hectares": 4.26
+    },
+    "Tumpat": {
+     "buildings": 3,
+     "road_km": 0.313,
+     "flooded_hectares": 10.03
+    }
+   },
+   "recount": {
+    "buildings": 37,
+    "road_km": 3.087
+   },
+   "made_from": "965cea8b455534a8"
+  },
+  {
+   "day": "2024-11-23",
+   "direction": "south",
+   "dry_days": [
+    "2024-08-07",
+    "2024-08-19",
+    "2024-09-12",
+    "2024-09-24",
+    "2024-10-06",
+    "2024-10-18",
+    "2024-10-30"
+   ],
+   "covered": 0.9983654017260563,
+   "partial": false,
+   "hectares": {
+    "dry": 85302.16,
+    "flooded": 2631.01,
+    "permanent_water": 5079.29,
+    "unknown": 1413975.55
+   },
+   "agreement": {
+    "judged": 33043.05,
+    "both": 376.32,
+    "only_ours": 1871.59,
+    "only_reference": 43.1,
+    "overlap": 0.16425943142980606
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 40,
+     "road_km": 11.486,
+     "flooded_hectares": 624.12
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 83,
+     "road_km": 13.883,
+     "flooded_hectares": 371.45
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 3,
+     "road_km": 0.203,
+     "flooded_hectares": 27.38
+    },
+    "Pasir Mas": {
+     "buildings": 86,
+     "road_km": 10.527,
+     "flooded_hectares": 739.01
+    },
+    "Pasir Puteh": {
+     "buildings": 30,
+     "road_km": 3.786,
+     "flooded_hectares": 506.3
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.602,
+     "flooded_hectares": 23.38
+    },
+    "Tumpat": {
+     "buildings": 39,
+     "road_km": 8.133,
+     "flooded_hectares": 339.37
+    }
+   },
+   "recount": {
+    "buildings": 281,
+    "road_km": 48.621
+   },
+   "made_from": "cf205a16a27e3a9c"
+  },
+  {
+   "day": "2024-11-29",
+   "direction": "north",
+   "dry_days": [
+    "2024-08-01",
+    "2024-08-13",
+    "2024-09-06",
+    "2024-09-18",
+    "2024-10-12",
+    "2024-10-24"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 67646.71,
+    "flooded": 21269.73,
+    "permanent_water": 5079.29,
+    "unknown": 1412992.28
+   },
+   "agreement": {
+    "judged": 33168.02,
+    "both": 12097.37,
+    "only_ours": 3003.06,
+    "only_reference": 1783.2,
+    "overlap": 0.7165147542323541
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 775,
+     "road_km": 114.547,
+     "flooded_hectares": 3558.58
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.07,
+     "flooded_hectares": 1.86
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 1087,
+     "road_km": 106.456,
+     "flooded_hectares": 2650.15
+    },
+    "Kuala Krai": {
+     "buildings": 4,
+     "road_km": 0.311,
+     "flooded_hectares": 99.97
+    },
+    "Machang": {
+     "buildings": 123,
+     "road_km": 9.117,
+     "flooded_hectares": 1172.3
+    },
+    "Pasir Mas": {
+     "buildings": 1251,
+     "road_km": 98.262,
+     "flooded_hectares": 5022.02
+    },
+    "Pasir Puteh": {
+     "buildings": 687,
+     "road_km": 78.243,
+     "flooded_hectares": 4766.84
+    },
+    "Tanah Merah": {
+     "buildings": 32,
+     "road_km": 3.794,
+     "flooded_hectares": 279.81
+    },
+    "Tumpat": {
+     "buildings": 1375,
+     "road_km": 98.61,
+     "flooded_hectares": 3717.93
+    }
+   },
+   "recount": {
+    "buildings": 5334,
+    "road_km": 509.409
+   },
+   "made_from": "628a6d99a62f1dfe"
+  },
+  {
+   "day": "2024-12-05",
+   "direction": "south",
+   "dry_days": [
+    "2024-08-07",
+    "2024-08-19",
+    "2024-09-12",
+    "2024-09-24",
+    "2024-10-06",
+    "2024-10-18",
+    "2024-10-30"
+   ],
+   "covered": 0.9983986203048821,
+   "partial": false,
+   "hectares": {
+    "dry": 84449.55,
+    "flooded": 3556.0,
+    "permanent_water": 5079.29,
+    "unknown": 1413903.17
+   },
+   "agreement": {
+    "judged": 33065.48,
+    "both": 1801.8,
+    "only_ours": 1398.58,
+    "only_reference": 110.37,
+    "overlap": 0.5442271388658159
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 20,
+     "road_km": 5.079,
+     "flooded_hectares": 207.46
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.355,
+     "flooded_hectares": 17.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.65
+    },
+    "Kota Bharu": {
+     "buildings": 53,
+     "road_km": 5.067,
+     "flooded_hectares": 234.88
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 5.02
+    },
+    "Machang": {
+     "buildings": 6,
+     "road_km": 0.293,
+     "flooded_hectares": 23.49
+    },
+    "Pasir Mas": {
+     "buildings": 148,
+     "road_km": 15.313,
+     "flooded_hectares": 1260.97
+    },
+    "Pasir Puteh": {
+     "buildings": 0,
+     "road_km": 1.239,
+     "flooded_hectares": 99.98
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.261,
+     "flooded_hectares": 76.27
+    },
+    "Tumpat": {
+     "buildings": 351,
+     "road_km": 40.605,
+     "flooded_hectares": 1630.26
+    }
+   },
+   "recount": {
+    "buildings": 578,
+    "road_km": 68.213
+   },
+   "made_from": "cd5a650d906e7d71"
+  },
+  {
+   "day": "2024-12-11",
+   "direction": "north",
+   "dry_days": [
+    "2024-08-01",
+    "2024-08-13",
+    "2024-09-06",
+    "2024-09-18",
+    "2024-10-12",
+    "2024-10-24"
+   ],
+   "covered": 0.9999999933642472,
+   "partial": false,
+   "hectares": {
+    "dry": 84846.56,
+    "flooded": 3162.47,
+    "permanent_water": 5079.29,
+    "unknown": 1413899.69
+   },
+   "agreement": {
+    "judged": 33037.05,
+    "both": 1094.45,
+    "only_ours": 1624.09,
+    "only_reference": 436.9,
+    "overlap": 0.346845447861471
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 48,
+     "road_km": 10.949,
+     "flooded_hectares": 305.8
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.097,
+     "flooded_hectares": 3.66
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 260,
+     "road_km": 26.191,
+     "flooded_hectares": 794.81
+    },
+    "Kuala Krai": {
+     "buildings": 4,
+     "road_km": 0.279,
+     "flooded_hectares": 21.79
+    },
+    "Machang": {
+     "buildings": 24,
+     "road_km": 0.706,
+     "flooded_hectares": 116.66
+    },
+    "Pasir Mas": {
+     "buildings": 155,
+     "road_km": 15.247,
+     "flooded_hectares": 905.8
+    },
+    "Pasir Puteh": {
+     "buildings": 51,
+     "road_km": 6.863,
+     "flooded_hectares": 586.91
+    },
+    "Tanah Merah": {
+     "buildings": 1,
+     "road_km": 0.212,
+     "flooded_hectares": 93.09
+    },
+    "Tumpat": {
+     "buildings": 43,
+     "road_km": 6.471,
+     "flooded_hectares": 333.92
+    }
+   },
+   "recount": {
+    "buildings": 586,
+    "road_km": 67.015
+   },
+   "made_from": "d30d5a3c9b134e6c"
+  },
+  {
+   "day": "2024-12-17",
+   "direction": "south",
+   "dry_days": [
+    "2024-08-07",
+    "2024-08-19",
+    "2024-09-12",
+    "2024-09-24",
+    "2024-10-06",
+    "2024-10-18",
+    "2024-10-30"
+   ],
+   "covered": 0.998309103998777,
+   "partial": false,
+   "hectares": {
+    "dry": 85466.56,
+    "flooded": 2472.82,
+    "permanent_water": 5079.29,
+    "unknown": 1413969.34
+   },
+   "agreement": {
+    "judged": 33046.45,
+    "both": 122.82,
+    "only_ours": 2181.13,
+    "only_reference": 27.12,
+    "overlap": 0.052688250460089146
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 20,
+     "road_km": 4.93,
+     "flooded_hectares": 210.03
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.6
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 133,
+     "road_km": 21.847,
+     "flooded_hectares": 739.38
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.434,
+     "flooded_hectares": 43.33
+    },
+    "Pasir Mas": {
+     "buildings": 124,
+     "road_km": 7.563,
+     "flooded_hectares": 725.41
+    },
+    "Pasir Puteh": {
+     "buildings": 35,
+     "road_km": 4.357,
+     "flooded_hectares": 358.11
+    },
+    "Tanah Merah": {
+     "buildings": 1,
+     "road_km": 0.054,
+     "flooded_hectares": 76.07
+    },
+    "Tumpat": {
+     "buildings": 23,
+     "road_km": 5.884,
+     "flooded_hectares": 318.89
+    }
+   },
+   "recount": {
+    "buildings": 336,
+    "road_km": 45.069
+   },
+   "made_from": "acfa7b03deff114d"
+  },
+  {
+   "day": "2024-12-23",
+   "direction": "north",
+   "dry_days": [
+    "2024-08-01",
+    "2024-08-13",
+    "2024-09-06",
+    "2024-09-18",
+    "2024-10-12",
+    "2024-10-24"
+   ],
+   "covered": 0.9999999601854829,
+   "partial": false,
+   "hectares": {
+    "dry": 85884.68,
+    "flooded": 2055.49,
+    "permanent_water": 5079.29,
+    "unknown": 1413968.55
+   },
+   "agreement": {
+    "judged": 33013.36,
+    "both": 199.0,
+    "only_ours": 1696.7,
+    "only_reference": 74.12,
+    "overlap": 0.10102445908763237
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 48,
+     "road_km": 10.338,
+     "flooded_hectares": 313.1
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.044,
+     "flooded_hectares": 1.57
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 171,
+     "road_km": 25.469,
+     "flooded_hectares": 563.07
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 5,
+     "road_km": 0.147,
+     "flooded_hectares": 23.74
+    },
+    "Pasir Mas": {
+     "buildings": 94,
+     "road_km": 5.163,
+     "flooded_hectares": 396.93
+    },
+    "Pasir Puteh": {
+     "buildings": 70,
+     "road_km": 6.809,
+     "flooded_hectares": 514.88
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.228,
+     "flooded_hectares": 65.36
+    },
+    "Tumpat": {
+     "buildings": 18,
+     "road_km": 2.778,
+     "flooded_hectares": 176.83
+    }
+   },
+   "recount": {
+    "buildings": 406,
+    "road_km": 50.976
+   },
+   "made_from": "4b71fc9afd515c91"
+  },
+  {
+   "day": "2024-12-29",
+   "direction": "south",
+   "dry_days": [
+    "2024-08-07",
+    "2024-08-19",
+    "2024-09-12",
+    "2024-09-24",
+    "2024-10-06",
+    "2024-10-18",
+    "2024-10-30"
+   ],
+   "covered": 0.9984870085330009,
+   "partial": false,
+   "hectares": {
+    "dry": 84368.22,
+    "flooded": 3638.36,
+    "permanent_water": 5079.29,
+    "unknown": 1413902.14
+   },
+   "agreement": {
+    "judged": 957.04,
+    "both": 0.0,
+    "only_ours": 0.69,
+    "only_reference": 0.0,
+    "overlap": 0.0
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 35,
+     "road_km": 11.361,
+     "flooded_hectares": 404.03
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 3.33
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.5
+    },
+    "Kota Bharu": {
+     "buildings": 93,
+     "road_km": 22.328,
+     "flooded_hectares": 698.74
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 13.75
+    },
+    "Machang": {
+     "buildings": 48,
+     "road_km": 3.74,
+     "flooded_hectares": 365.51
+    },
+    "Pasir Mas": {
+     "buildings": 178,
+     "road_km": 13.44,
+     "flooded_hectares": 1018.79
+    },
+    "Pasir Puteh": {
+     "buildings": 66,
+     "road_km": 8.879,
+     "flooded_hectares": 727.04
+    },
+    "Tanah Merah": {
+     "buildings": 18,
+     "road_km": 3.338,
+     "flooded_hectares": 209.81
+    },
+    "Tumpat": {
+     "buildings": 22,
+     "road_km": 3.468,
+     "flooded_hectares": 196.8
+    }
+   },
+   "recount": {
+    "buildings": 460,
+    "road_km": 66.554
+   },
+   "made_from": "4d9092cb767273c3"
+  },
+  {
+   "day": "2025-11-06",
+   "direction": "south",
+   "dry_days": [
+    "2025-08-02",
+    "2025-08-14",
+    "2025-08-26",
+    "2025-09-07",
+    "2025-09-19",
+    "2025-10-01",
+    "2025-10-13",
+    "2025-10-25"
+   ],
+   "covered": 0.9983969812739253,
+   "partial": false,
+   "hectares": {
+    "dry": 87829.75,
+    "flooded": 76.31,
+    "permanent_water": 5079.29,
+    "unknown": 1414002.66
+   },
+   "agreement": {
+    "judged": 33028.64,
+    "both": 7.15,
+    "only_ours": 48.77,
+    "only_reference": 18.97,
+    "overlap": 0.09547336092936307
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.55
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.12
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 0,
+     "road_km": 0.086,
+     "flooded_hectares": 1.97
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.098,
+     "flooded_hectares": 10.15
+    },
+    "Pasir Mas": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.79
+    },
+    "Pasir Puteh": {
+     "buildings": 1,
+     "road_km": 0.054,
+     "flooded_hectares": 46.01
+    },
+    "Tanah Merah": {
+     "buildings": 8,
+     "road_km": 0.454,
+     "flooded_hectares": 10.3
+    },
+    "Tumpat": {
+     "buildings": 6,
+     "road_km": 0.0,
+     "flooded_hectares": 5.42
+    }
+   },
+   "recount": {
+    "buildings": 15,
+    "road_km": 0.693
+   },
+   "made_from": "6e8bb83802362a87"
+  },
+  {
+   "day": "2025-11-12",
+   "direction": "north",
+   "dry_days": [
+    "2025-08-08",
+    "2025-08-20",
+    "2025-09-01",
+    "2025-09-13",
+    "2025-09-25",
+    "2025-10-07",
+    "2025-10-19",
+    "2025-10-31"
+   ],
+   "covered": 0.9999997412056384,
+   "partial": false,
+   "hectares": {
+    "dry": 87794.44,
+    "flooded": 111.62,
+    "permanent_water": 5079.29,
+    "unknown": 1414002.66
+   },
+   "agreement": {
+    "judged": 33001.53,
+    "both": 6.48,
+    "only_ours": 80.53,
+    "only_reference": 14.51,
+    "overlap": 0.06382978723404255
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 0,
+     "road_km": 0.081,
+     "flooded_hectares": 2.66
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 7.51
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.015,
+     "flooded_hectares": 16.95
+    },
+    "Pasir Mas": {
+     "buildings": 1,
+     "road_km": 0.0,
+     "flooded_hectares": 7.17
+    },
+    "Pasir Puteh": {
+     "buildings": 1,
+     "road_km": 0.436,
+     "flooded_hectares": 64.89
+    },
+    "Tanah Merah": {
+     "buildings": 2,
+     "road_km": 0.47,
+     "flooded_hectares": 11.34
+    },
+    "Tumpat": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.1
+    }
+   },
+   "recount": {
+    "buildings": 4,
+    "road_km": 1.001
+   },
+   "made_from": "9b75742189b6f433"
+  },
+  {
+   "day": "2025-11-18",
+   "direction": "south",
+   "dry_days": [
+    "2025-08-02",
+    "2025-08-14",
+    "2025-08-26",
+    "2025-09-07",
+    "2025-09-19",
+    "2025-10-01",
+    "2025-10-13",
+    "2025-10-25"
+   ],
+   "covered": 0.9984994107550995,
+   "partial": false,
+   "hectares": {
+    "dry": 87600.11,
+    "flooded": 306.38,
+    "permanent_water": 5079.29,
+    "unknown": 1414002.23
+   },
+   "agreement": {
+    "judged": 33033.83,
+    "both": 102.86,
+    "only_ours": 123.41,
+    "only_reference": 53.21,
+    "overlap": 0.3680406469157006
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 1,
+     "road_km": 0.687,
+     "flooded_hectares": 15.4
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.27
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 5,
+     "road_km": 0.307,
+     "flooded_hectares": 11.6
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.09
+    },
+    "Machang": {
+     "buildings": 2,
+     "road_km": 0.117,
+     "flooded_hectares": 9.74
+    },
+    "Pasir Mas": {
+     "buildings": 1,
+     "road_km": 0.031,
+     "flooded_hectares": 3.54
+    },
+    "Pasir Puteh": {
+     "buildings": 26,
+     "road_km": 0.756,
+     "flooded_hectares": 240.25
+    },
+    "Tanah Merah": {
+     "buildings": 5,
+     "road_km": 0.648,
+     "flooded_hectares": 14.31
+    },
+    "Tumpat": {
+     "buildings": 0,
+     "road_km": 0.539,
+     "flooded_hectares": 11.18
+    }
+   },
+   "recount": {
+    "buildings": 40,
+    "road_km": 3.085
+   },
+   "made_from": "04b98d6657b25cb0"
+  },
+  {
+   "day": "2025-11-24",
+   "direction": "north",
+   "dry_days": [
+    "2025-08-08",
+    "2025-08-20",
+    "2025-09-01",
+    "2025-09-13",
+    "2025-09-25",
+    "2025-10-07",
+    "2025-10-19",
+    "2025-10-31"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 83404.99,
+    "flooded": 4564.95,
+    "permanent_water": 5079.29,
+    "unknown": 1413938.78
+   },
+   "agreement": {
+    "judged": 33015.13,
+    "both": 2116.84,
+    "only_ours": 1695.38,
+    "only_reference": 672.35,
+    "overlap": 0.47202741845929486
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 318,
+     "road_km": 38.201,
+     "flooded_hectares": 1579.37
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 207,
+     "road_km": 16.963,
+     "flooded_hectares": 466.22
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 4,
+     "road_km": 0.233,
+     "flooded_hectares": 39.22
+    },
+    "Pasir Mas": {
+     "buildings": 77,
+     "road_km": 9.268,
+     "flooded_hectares": 640.9
+    },
+    "Pasir Puteh": {
+     "buildings": 96,
+     "road_km": 10.326,
+     "flooded_hectares": 793.4
+    },
+    "Tanah Merah": {
+     "buildings": 2,
+     "road_km": 0.64,
+     "flooded_hectares": 33.57
+    },
+    "Tumpat": {
+     "buildings": 179,
+     "road_km": 19.768,
+     "flooded_hectares": 1012.26
+    }
+   },
+   "recount": {
+    "buildings": 883,
+    "road_km": 95.399
+   },
+   "made_from": "5eaf00a6546029f0"
+  },
+  {
+   "day": "2025-11-30",
+   "direction": "south",
+   "dry_days": [
+    "2025-08-02",
+    "2025-08-14",
+    "2025-08-26",
+    "2025-09-07",
+    "2025-09-19",
+    "2025-10-01",
+    "2025-10-13",
+    "2025-10-25"
+   ],
+   "covered": 0.9984032786033912,
+   "partial": false,
+   "hectares": {
+    "dry": 85577.56,
+    "flooded": 2394.73,
+    "permanent_water": 5079.29,
+    "unknown": 1413936.43
+   },
+   "agreement": {
+    "judged": 33050.28,
+    "both": 1608.91,
+    "only_ours": 512.35,
+    "only_reference": 186.71,
+    "overlap": 0.697110447709459
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 15,
+     "road_km": 3.167,
+     "flooded_hectares": 110.94
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.42
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 16,
+     "road_km": 1.866,
+     "flooded_hectares": 101.96
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.73
+    },
+    "Machang": {
+     "buildings": 2,
+     "road_km": 0.0,
+     "flooded_hectares": 22.95
+    },
+    "Pasir Mas": {
+     "buildings": 135,
+     "road_km": 16.361,
+     "flooded_hectares": 1110.17
+    },
+    "Pasir Puteh": {
+     "buildings": 12,
+     "road_km": 0.8,
+     "flooded_hectares": 137.53
+    },
+    "Tanah Merah": {
+     "buildings": 6,
+     "road_km": 0.541,
+     "flooded_hectares": 34.39
+    },
+    "Tumpat": {
+     "buildings": 176,
+     "road_km": 22.527,
+     "flooded_hectares": 875.61
+    }
+   },
+   "recount": {
+    "buildings": 362,
+    "road_km": 45.262
+   },
+   "made_from": "603b301bb49e8210"
+  },
+  {
+   "day": "2025-12-06",
+   "direction": "north",
+   "dry_days": [
+    "2025-08-08",
+    "2025-08-20",
+    "2025-09-01",
+    "2025-09-13",
+    "2025-09-25",
+    "2025-10-07",
+    "2025-10-19",
+    "2025-10-31"
+   ],
+   "covered": 0.9999999933642472,
+   "partial": false,
+   "hectares": {
+    "dry": 86874.48,
+    "flooded": 1042.88,
+    "permanent_water": 5079.29,
+    "unknown": 1413991.36
+   },
+   "agreement": {
+    "judged": 33007.35,
+    "both": 38.9,
+    "only_ours": 848.89,
+    "only_reference": 17.14,
+    "overlap": 0.04298675035638116
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 9,
+     "road_km": 2.678,
+     "flooded_hectares": 63.63
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 162,
+     "road_km": 18.751,
+     "flooded_hectares": 423.28
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 2,
+     "road_km": 0.147,
+     "flooded_hectares": 41.7
+    },
+    "Pasir Mas": {
+     "buildings": 17,
+     "road_km": 1.366,
+     "flooded_hectares": 121.16
+    },
+    "Pasir Puteh": {
+     "buildings": 36,
+     "road_km": 3.938,
+     "flooded_hectares": 286.15
+    },
+    "Tanah Merah": {
+     "buildings": 5,
+     "road_km": 0.58,
+     "flooded_hectares": 26.51
+    },
+    "Tumpat": {
+     "buildings": 5,
+     "road_km": 1.096,
+     "flooded_hectares": 80.44
+    }
+   },
+   "recount": {
+    "buildings": 236,
+    "road_km": 28.555
+   },
+   "made_from": "ea3ccfde8df24ddd"
+  },
+  {
+   "day": "2025-12-12",
+   "direction": "south",
+   "dry_days": [
+    "2025-08-02",
+    "2025-08-14",
+    "2025-08-26",
+    "2025-09-07",
+    "2025-09-19",
+    "2025-10-01",
+    "2025-10-13",
+    "2025-10-25"
+   ],
+   "covered": 0.9984645000592938,
+   "partial": false,
+   "hectares": {
+    "dry": 86825.45,
+    "flooded": 1083.81,
+    "permanent_water": 5079.29,
+    "unknown": 1413999.46
+   },
+   "agreement": {
+    "judged": 33031.32,
+    "both": 9.17,
+    "only_ours": 1005.28,
+    "only_reference": 7.51,
+    "overlap": 0.00897295393166073
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 25,
+     "road_km": 3.487,
+     "flooded_hectares": 140.49
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.73
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 80,
+     "road_km": 16.14,
+     "flooded_hectares": 563.5
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.29
+    },
+    "Machang": {
+     "buildings": 1,
+     "road_km": 0.247,
+     "flooded_hectares": 35.41
+    },
+    "Pasir Mas": {
+     "buildings": 19,
+     "road_km": 1.42,
+     "flooded_hectares": 128.06
+    },
+    "Pasir Puteh": {
+     "buildings": 22,
+     "road_km": 2.358,
+     "flooded_hectares": 137.87
+    },
+    "Tanah Merah": {
+     "buildings": 9,
+     "road_km": 0.718,
+     "flooded_hectares": 27.79
+    },
+    "Tumpat": {
+     "buildings": 9,
+     "road_km": 0.71,
+     "flooded_hectares": 49.67
+    }
+   },
+   "recount": {
+    "buildings": 165,
+    "road_km": 25.079
+   },
+   "made_from": "e984d6cafdfcb668"
+  },
+  {
+   "day": "2025-12-18",
+   "direction": "north",
+   "dry_days": [
+    "2025-08-08",
+    "2025-08-20",
+    "2025-09-01",
+    "2025-09-13",
+    "2025-09-25",
+    "2025-10-07",
+    "2025-10-19",
+    "2025-10-31"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 85224.73,
+    "flooded": 2740.88,
+    "permanent_water": 5079.29,
+    "unknown": 1413943.11
+   },
+   "agreement": {
+    "judged": 33019.8,
+    "both": 140.7,
+    "only_ours": 2241.06,
+    "only_reference": 29.97,
+    "overlap": 0.05833986391511488
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 58,
+     "road_km": 8.647,
+     "flooded_hectares": 325.74
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 10.23
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 436,
+     "road_km": 43.306,
+     "flooded_hectares": 1191.57
+    },
+    "Kuala Krai": {
+     "buildings": 4,
+     "road_km": 0.127,
+     "flooded_hectares": 9.92
+    },
+    "Machang": {
+     "buildings": 8,
+     "road_km": 1.005,
+     "flooded_hectares": 225.8
+    },
+    "Pasir Mas": {
+     "buildings": 110,
+     "road_km": 5.746,
+     "flooded_hectares": 388.59
+    },
+    "Pasir Puteh": {
+     "buildings": 74,
+     "road_km": 6.247,
+     "flooded_hectares": 436.35
+    },
+    "Tanah Merah": {
+     "buildings": 9,
+     "road_km": 0.574,
+     "flooded_hectares": 53.98
+    },
+    "Tumpat": {
+     "buildings": 37,
+     "road_km": 2.711,
+     "flooded_hectares": 98.69
+    }
+   },
+   "recount": {
+    "buildings": 736,
+    "road_km": 68.364
+   },
+   "made_from": "0b67f443fa9da4e3"
+  },
+  {
+   "day": "2025-12-24",
+   "direction": "south",
+   "dry_days": [
+    "2025-08-02",
+    "2025-08-14",
+    "2025-08-26",
+    "2025-09-07",
+    "2025-09-19",
+    "2025-10-01",
+    "2025-10-13",
+    "2025-10-25"
+   ],
+   "covered": 0.9984138626292056,
+   "partial": false,
+   "hectares": {
+    "dry": 85398.69,
+    "flooded": 2514.64,
+    "permanent_water": 5079.29,
+    "unknown": 1413995.39
+   },
+   "agreement": {
+    "judged": 33025.7,
+    "both": 347.79,
+    "only_ours": 2019.38,
+    "only_reference": 99.97,
+    "overlap": 0.1409688951579562
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 29,
+     "road_km": 8.593,
+     "flooded_hectares": 380.72
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.63
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 179,
+     "road_km": 28.694,
+     "flooded_hectares": 1072.82
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.24
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.23,
+     "flooded_hectares": 24.47
+    },
+    "Pasir Mas": {
+     "buildings": 106,
+     "road_km": 4.636,
+     "flooded_hectares": 407.25
+    },
+    "Pasir Puteh": {
+     "buildings": 58,
+     "road_km": 7.616,
+     "flooded_hectares": 473.45
+    },
+    "Tanah Merah": {
+     "buildings": 8,
+     "road_km": 0.301,
+     "flooded_hectares": 15.17
+    },
+    "Tumpat": {
+     "buildings": 10,
+     "road_km": 3.322,
+     "flooded_hectares": 139.89
+    }
+   },
+   "recount": {
+    "buildings": 390,
+    "road_km": 53.392
+   },
+   "made_from": "a4a2fdb64bbc87b8"
+  },
+  {
+   "day": "2025-12-30",
+   "direction": "north",
+   "dry_days": [
+    "2025-08-08",
+    "2025-08-20",
+    "2025-09-01",
+    "2025-09-13",
+    "2025-09-25",
+    "2025-10-07",
+    "2025-10-19",
+    "2025-10-31"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 84759.55,
+    "flooded": 3188.69,
+    "permanent_water": 5079.29,
+    "unknown": 1413960.48
+   },
+   "agreement": {
+    "judged": 33010.69,
+    "both": 512.84,
+    "only_ours": 2441.3,
+    "only_reference": 233.51,
+    "overlap": 0.1608834094081847
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 183,
+     "road_km": 26.327,
+     "flooded_hectares": 892.29
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 353,
+     "road_km": 34.153,
+     "flooded_hectares": 985.71
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.123,
+     "flooded_hectares": 11.22
+    },
+    "Pasir Mas": {
+     "buildings": 144,
+     "road_km": 9.65,
+     "flooded_hectares": 590.15
+    },
+    "Pasir Puteh": {
+     "buildings": 49,
+     "road_km": 5.995,
+     "flooded_hectares": 389.74
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.148,
+     "flooded_hectares": 14.97
+    },
+    "Tumpat": {
+     "buildings": 75,
+     "road_km": 6.807,
+     "flooded_hectares": 304.61
+    }
+   },
+   "recount": {
+    "buildings": 804,
+    "road_km": 83.203
+   },
+   "made_from": "939e38753d7608b3"
+  },
+  {
+   "day": "2026-11-02",
+   "direction": "north",
+   "dry_days": [
+    "2026-08-10",
+    "2026-08-22",
+    "2026-09-03",
+    "2026-09-15",
+    "2026-09-27",
+    "2026-10-09",
+    "2026-10-21"
+   ],
+   "covered": 0.9999999734569885,
+   "partial": false,
+   "hectares": {
+    "dry": 87819.46,
+    "flooded": 86.39,
+    "permanent_water": 5079.29,
+    "unknown": 1414002.87
+   },
+   "agreement": {
+    "judged": 33004.02,
+    "both": 0.66,
+    "only_ours": 70.71,
+    "only_reference": 16.94,
+    "overlap": 0.007473672290793794
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 0,
+     "road_km": 0.189,
+     "flooded_hectares": 1.25
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.15
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.87
+    },
+    "Kota Bharu": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 10.43
+    },
+    "Pasir Mas": {
+     "buildings": 1,
+     "road_km": 0.0,
+     "flooded_hectares": 15.24
+    },
+    "Pasir Puteh": {
+     "buildings": 4,
+     "road_km": 0.387,
+     "flooded_hectares": 32.27
+    },
+    "Tanah Merah": {
+     "buildings": 2,
+     "road_km": 0.335,
+     "flooded_hectares": 23.85
+    },
+    "Tumpat": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.33
+    }
+   },
+   "recount": {
+    "buildings": 7,
+    "road_km": 0.911
+   },
+   "made_from": "dbe45bb5f3379dd7"
+  },
+  {
+   "day": "2026-11-14",
+   "direction": "north",
+   "dry_days": [
+    "2026-08-10",
+    "2026-08-22",
+    "2026-09-03",
+    "2026-09-15",
+    "2026-09-27",
+    "2026-10-09",
+    "2026-10-21"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 87349.66,
+    "flooded": 561.69,
+    "permanent_water": 5079.29,
+    "unknown": 1413997.37
+   },
+   "agreement": {
+    "judged": 33003.31,
+    "both": 123.11,
+    "only_ours": 247.68,
+    "only_reference": 42.21,
+    "overlap": 0.29808716707021793
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 0,
+     "road_km": 0.068,
+     "flooded_hectares": 4.96
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.82
+    },
+    "Kota Bharu": {
+     "buildings": 6,
+     "road_km": 0.298,
+     "flooded_hectares": 9.55
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 3,
+     "road_km": 0.107,
+     "flooded_hectares": 26.49
+    },
+    "Pasir Mas": {
+     "buildings": 3,
+     "road_km": 0.0,
+     "flooded_hectares": 42.72
+    },
+    "Pasir Puteh": {
+     "buildings": 48,
+     "road_km": 5.493,
+     "flooded_hectares": 407.72
+    },
+    "Tanah Merah": {
+     "buildings": 4,
+     "road_km": 0.575,
+     "flooded_hectares": 38.09
+    },
+    "Tumpat": {
+     "buildings": 1,
+     "road_km": 0.092,
+     "flooded_hectares": 30.34
+    }
+   },
+   "recount": {
+    "buildings": 65,
+    "road_km": 6.633
+   },
+   "made_from": "b8959e25dc225046"
+  },
+  {
+   "day": "2026-11-20",
+   "direction": "south",
+   "dry_days": [
+    "2026-08-04",
+    "2026-08-28",
+    "2026-09-09",
+    "2026-09-21",
+    "2026-10-03",
+    "2026-10-15",
+    "2026-10-27"
+   ],
+   "covered": 0.9984186602785247,
+   "partial": false,
+   "hectares": {
+    "dry": 87369.79,
+    "flooded": 545.85,
+    "permanent_water": 5079.29,
+    "unknown": 1413993.08
+   },
+   "agreement": {
+    "judged": 33037.55,
+    "both": 107.32,
+    "only_ours": 287.71,
+    "only_reference": 29.55,
+    "overlap": 0.2527674407649913
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 0,
+     "road_km": 0.816,
+     "flooded_hectares": 16.03
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.11
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 5.67
+    },
+    "Kota Bharu": {
+     "buildings": 3,
+     "road_km": 0.436,
+     "flooded_hectares": 22.17
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.4
+    },
+    "Machang": {
+     "buildings": 5,
+     "road_km": 0.115,
+     "flooded_hectares": 26.86
+    },
+    "Pasir Mas": {
+     "buildings": 10,
+     "road_km": 0.441,
+     "flooded_hectares": 83.57
+    },
+    "Pasir Puteh": {
+     "buildings": 26,
+     "road_km": 1.052,
+     "flooded_hectares": 303.53
+    },
+    "Tanah Merah": {
+     "buildings": 0,
+     "road_km": 0.889,
+     "flooded_hectares": 53.54
+    },
+    "Tumpat": {
+     "buildings": 4,
+     "road_km": 2.539,
+     "flooded_hectares": 32.97
+    }
+   },
+   "recount": {
+    "buildings": 48,
+    "road_km": 6.288
+   },
+   "made_from": "64e4c7759413837f"
+  },
+  {
+   "day": "2026-11-26",
+   "direction": "north",
+   "dry_days": [
+    "2026-08-10",
+    "2026-08-22",
+    "2026-09-03",
+    "2026-09-15",
+    "2026-09-27",
+    "2026-10-09",
+    "2026-10-21"
+   ],
+   "covered": 1.0,
+   "partial": false,
+   "hectares": {
+    "dry": 87039.98,
+    "flooded": 916.78,
+    "permanent_water": 5079.29,
+    "unknown": 1413951.96
+   },
+   "agreement": {
+    "judged": 33026.7,
+    "both": 145.48,
+    "only_ours": 545.29,
+    "only_reference": 45.13,
+    "overlap": 0.19768990351949994
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 14,
+     "road_km": 4.125,
+     "flooded_hectares": 82.7
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.74
+    },
+    "Kota Bharu": {
+     "buildings": 36,
+     "road_km": 3.628,
+     "flooded_hectares": 114.69
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 2,
+     "road_km": 0.12,
+     "flooded_hectares": 35.95
+    },
+    "Pasir Mas": {
+     "buildings": 39,
+     "road_km": 3.462,
+     "flooded_hectares": 236.81
+    },
+    "Pasir Puteh": {
+     "buildings": 24,
+     "road_km": 2.532,
+     "flooded_hectares": 289.71
+    },
+    "Tanah Merah": {
+     "buildings": 4,
+     "road_km": 1.015,
+     "flooded_hectares": 71.8
+    },
+    "Tumpat": {
+     "buildings": 10,
+     "road_km": 3.771,
+     "flooded_hectares": 84.39
+    }
+   },
+   "recount": {
+    "buildings": 129,
+    "road_km": 18.654
+   },
+   "made_from": "de675a17b6c8bd02"
+  },
+  {
+   "day": "2026-12-02",
+   "direction": "south",
+   "dry_days": [
+    "2026-08-04",
+    "2026-08-28",
+    "2026-09-09",
+    "2026-09-21",
+    "2026-10-03",
+    "2026-10-15",
+    "2026-10-27"
+   ],
+   "covered": 0.9983910688181254,
+   "partial": false,
+   "hectares": {
+    "dry": 87140.31,
+    "flooded": 771.9,
+    "permanent_water": 5079.29,
+    "unknown": 1413996.51
+   },
+   "agreement": {
+    "judged": 33033.52,
+    "both": 31.76,
+    "only_ours": 605.12,
+    "only_reference": 18.76,
+    "overlap": 0.04844121774144348
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 2,
+     "road_km": 1.343,
+     "flooded_hectares": 20.44
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 1.02
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 4.87
+    },
+    "Kota Bharu": {
+     "buildings": 46,
+     "road_km": 3.732,
+     "flooded_hectares": 214.95
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 3,
+     "road_km": 0.435,
+     "flooded_hectares": 74.23
+    },
+    "Pasir Mas": {
+     "buildings": 19,
+     "road_km": 0.274,
+     "flooded_hectares": 114.68
+    },
+    "Pasir Puteh": {
+     "buildings": 25,
+     "road_km": 1.98,
+     "flooded_hectares": 226.21
+    },
+    "Tanah Merah": {
+     "buildings": 7,
+     "road_km": 1.456,
+     "flooded_hectares": 60.8
+    },
+    "Tumpat": {
+     "buildings": 12,
+     "road_km": 3.436,
+     "flooded_hectares": 54.7
+    }
+   },
+   "recount": {
+    "buildings": 114,
+    "road_km": 12.655
+   },
+   "made_from": "a4b1eb0296649d6a"
+  },
+  {
+   "day": "2026-12-08",
+   "direction": "north",
+   "dry_days": [
+    "2026-08-10",
+    "2026-08-22",
+    "2026-09-03",
+    "2026-09-15",
+    "2026-09-27",
+    "2026-10-09",
+    "2026-10-21"
+   ],
+   "covered": 0.9999999601854829,
+   "partial": false,
+   "hectares": {
+    "dry": 87120.59,
+    "flooded": 817.5,
+    "permanent_water": 5079.29,
+    "unknown": 1413970.63
+   },
+   "agreement": {
+    "judged": 245.5,
+    "both": 0.0,
+    "only_ours": 0.0,
+    "only_reference": 0.0,
+    "overlap": null
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 19,
+     "road_km": 3.627,
+     "flooded_hectares": 71.65
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.04
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.69
+    },
+    "Kota Bharu": {
+     "buildings": 92,
+     "road_km": 9.262,
+     "flooded_hectares": 236.19
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 0,
+     "road_km": 0.108,
+     "flooded_hectares": 29.28
+    },
+    "Pasir Mas": {
+     "buildings": 52,
+     "road_km": 3.441,
+     "flooded_hectares": 218.58
+    },
+    "Pasir Puteh": {
+     "buildings": 26,
+     "road_km": 2.284,
+     "flooded_hectares": 117.93
+    },
+    "Tanah Merah": {
+     "buildings": 5,
+     "road_km": 0.89,
+     "flooded_hectares": 69.48
+    },
+    "Tumpat": {
+     "buildings": 15,
+     "road_km": 3.233,
+     "flooded_hectares": 73.66
+    }
+   },
+   "recount": {
+    "buildings": 209,
+    "road_km": 22.846
+   },
+   "made_from": "7d9e1dba37590de1"
+  },
+  {
+   "day": "2026-12-20",
+   "direction": "north",
+   "dry_days": [
+    "2026-08-10",
+    "2026-08-22",
+    "2026-09-03",
+    "2026-09-15",
+    "2026-09-27",
+    "2026-10-09",
+    "2026-10-21"
+   ],
+   "covered": 0.9999999933642472,
+   "partial": false,
+   "hectares": {
+    "dry": 85866.23,
+    "flooded": 2069.91,
+    "permanent_water": 5079.29,
+    "unknown": 1413972.58
+   },
+   "agreement": {
+    "judged": 33014.25,
+    "both": 352.66,
+    "only_ours": 1557.34,
+    "only_reference": 126.27,
+    "overlap": 0.17318921361116157
+   },
+   "districts": {
+    "Bachok": {
+     "buildings": 77,
+     "road_km": 10.459,
+     "flooded_hectares": 238.75
+    },
+    "Gua Musang": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Jeli": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Kota Bharu": {
+     "buildings": 355,
+     "road_km": 37.828,
+     "flooded_hectares": 883.5
+    },
+    "Kuala Krai": {
+     "buildings": 0,
+     "road_km": 0.0,
+     "flooded_hectares": 0.0
+    },
+    "Machang": {
+     "buildings": 2,
+     "road_km": 0.0,
+     "flooded_hectares": 41.75
+    },
+    "Pasir Mas": {
+     "buildings": 80,
+     "road_km": 3.981,
+     "flooded_hectares": 319.0
+    },
+    "Pasir Puteh": {
+     "buildings": 66,
+     "road_km": 6.217,
+     "flooded_hectares": 389.82
+    },
+    "Tanah Merah": {
+     "buildings": 2,
+     "road_km": 0.492,
+     "flooded_hectares": 51.38
+    },
+    "Tumpat": {
+     "buildings": 27,
+     "road_km": 5.175,
+     "flooded_hectares": 145.71
+    }
+   },
+   "recount": {
+    "buildings": 609,
+    "road_km": 64.152
+   },
+   "made_from": "66eb4604e68c63d0"
+  }
+ ],
+ "too_small": [
+  "2024-11-10",
+  "2024-11-22",
+  "2024-12-04",
+  "2024-12-16",
+  "2025-11-05",
+  "2025-11-11",
+  "2025-11-23",
+  "2025-11-29",
+  "2025-12-05",
+  "2025-12-17",
+  "2025-12-23",
+  "2025-12-29",
+  "2026-11-01",
+  "2026-11-07",
+  "2026-11-13",
+  "2026-11-19",
+  "2026-11-25",
+  "2026-12-01",
+  "2026-12-07",
+  "2026-12-13",
+  "2026-12-19"
+ ],
+ "cells": {
+  "2024-11-11": {
+   "rows": 8790527,
+   "flooded": 11030,
+   "without_rain": 0
+  },
+  "2024-11-17": {
+   "rows": 8790687,
+   "flooded": 17123,
+   "without_rain": 0
+  },
+  "2024-11-23": {
+   "rows": 8793317,
+   "flooded": 263101,
+   "without_rain": 0
+  },
+  "2024-11-29": {
+   "rows": 8891644,
+   "flooded": 2126973,
+   "without_rain": 0
+  },
+  "2024-12-05": {
+   "rows": 8800555,
+   "flooded": 355600,
+   "without_rain": 0
+  },
+  "2024-12-11": {
+   "rows": 8800903,
+   "flooded": 316247,
+   "without_rain": 0
+  },
+  "2024-12-17": {
+   "rows": 8793938,
+   "flooded": 247282,
+   "without_rain": 0
+  },
+  "2024-12-23": {
+   "rows": 8794017,
+   "flooded": 205549,
+   "without_rain": 0
+  },
+  "2024-12-29": {
+   "rows": 8800658,
+   "flooded": 363836,
+   "without_rain": 0
+  },
+  "2025-11-06": {
+   "rows": 8790606,
+   "flooded": 7631,
+   "without_rain": 0
+  },
+  "2025-11-12": {
+   "rows": 8790606,
+   "flooded": 11162,
+   "without_rain": 0
+  },
+  "2025-11-18": {
+   "rows": 8790649,
+   "flooded": 30638,
+   "without_rain": 0
+  },
+  "2025-11-24": {
+   "rows": 8796994,
+   "flooded": 456495,
+   "without_rain": 0
+  },
+  "2025-11-30": {
+   "rows": 8797229,
+   "flooded": 239473,
+   "without_rain": 0
+  },
+  "2025-12-06": {
+   "rows": 8791736,
+   "flooded": 104288,
+   "without_rain": 0
+  },
+  "2025-12-12": {
+   "rows": 8790926,
+   "flooded": 108381,
+   "without_rain": 0
+  },
+  "2025-12-18": {
+   "rows": 8796561,
+   "flooded": 274088,
+   "without_rain": 0
+  },
+  "2025-12-24": {
+   "rows": 8791333,
+   "flooded": 251464,
+   "without_rain": 0
+  },
+  "2025-12-30": {
+   "rows": 8794824,
+   "flooded": 318869,
+   "without_rain": 0
+  },
+  "2026-11-02": {
+   "rows": 8790585,
+   "flooded": 8639,
+   "without_rain": 0
+  },
+  "2026-11-14": {
+   "rows": 8791135,
+   "flooded": 56169,
+   "without_rain": 0
+  },
+  "2026-11-20": {
+   "rows": 8791564,
+   "flooded": 54585,
+   "without_rain": 0
+  },
+  "2026-11-26": {
+   "rows": 8795676,
+   "flooded": 91678,
+   "without_rain": 0
+  },
+  "2026-12-02": {
+   "rows": 8791221,
+   "flooded": 77190,
+   "without_rain": 0
+  },
+  "2026-12-08": {
+   "rows": 8793809,
+   "flooded": 81750,
+   "without_rain": 0
+  },
+  "2026-12-20": {
+   "rows": 8793614,
+   "flooded": 206991,
+   "without_rain": 8793614
+  }
+ },
+ "dataset": {
+  "version": "77957a4aade5",
+  "rows": 2740022,
+  "by_split": [
+   {
+    "split": "test",
+    "flooded": false,
+    "rows": 370011
+   },
+   {
+    "split": "test",
+    "flooded": true,
+    "rows": 370011
+   },
+   {
+    "split": "train",
+    "flooded": false,
+    "rows": 1000000
+   },
+   {
+    "split": "train",
+    "flooded": true,
+    "rows": 1000000
+   }
+  ],
+  "days_without_rain": [
+   "2026-12-20"
+  ],
+  "made_from": {
+   "2024-11-11": "8a8a5b1c7ceb0058",
+   "2024-11-17": "965cea8b455534a8",
+   "2024-11-23": "cf205a16a27e3a9c",
+   "2024-11-29": "628a6d99a62f1dfe",
+   "2024-12-05": "cd5a650d906e7d71",
+   "2024-12-11": "d30d5a3c9b134e6c",
+   "2024-12-17": "acfa7b03deff114d",
+   "2024-12-23": "4b71fc9afd515c91",
+   "2024-12-29": "4d9092cb767273c3",
+   "2025-11-06": "6e8bb83802362a87",
+   "2025-11-12": "9b75742189b6f433",
+   "2025-11-18": "04b98d6657b25cb0",
+   "2025-11-24": "5eaf00a6546029f0",
+   "2025-11-30": "603b301bb49e8210",
+   "2025-12-06": "ea3ccfde8df24ddd",
+   "2025-12-12": "e984d6cafdfcb668",
+   "2025-12-18": "0b67f443fa9da4e3",
+   "2025-12-24": "a4a2fdb64bbc87b8",
+   "2025-12-30": "939e38753d7608b3",
+   "2026-11-02": "dbe45bb5f3379dd7",
+   "2026-11-14": "b8959e25dc225046",
+   "2026-11-20": "64e4c7759413837f",
+   "2026-11-26": "de675a17b6c8bd02",
+   "2026-12-02": "a4b1eb0296649d6a",
+   "2026-12-08": "7d9e1dba37590de1",
+   "2026-12-20": "66eb4604e68c63d0"
+  }
+ },
+ "model": {
+  "trained_on": 2000000,
+  "tested_on": 740022,
+  "model": {
+   "accuracy": 0.7293323711997751,
+   "auc": 0.8073224338327436
+  },
+  "low_ground_rule": {
+   "accuracy": 0.5608968382021075,
+   "auc": 0.6497697830521827
+  },
+  "guessing": {
+   "accuracy": 0.5,
+   "auc": 0.5
+  }
+ }
+}

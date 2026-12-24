@@ -159,7 +159,7 @@ function start(run) {
 function rest(run, passes) {
   const peak = passes.find((p) => p.day === run.peak).hectares;
   const land = peak.dry + peak.flooded + peak.unknown;
-  $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of the land shown. The rest is called unknown, not dry, so the real flood was larger than this.`;
+  $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of Kelantan, which is mostly forest. The rest is called unknown, not dry, so the real flood was larger than this.`;
 
   const body = $("official").tBodies[0];
   let none = 0;
@@ -170,10 +170,11 @@ function rest(run, passes) {
     add(tr, "td", {}, shortDay(p.day));
     for (const v of [whole.format(theirs), share(a.both / theirs), whole.format(a.only_ours)]) add(tr, "td", { class: "n" }, v);
   }
-  $("extra").textContent = `${none} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above.`;
+  $("extra").textContent = `${none} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above. On most dates this pipeline maps more water than Copernicus. Part of that is probably wet rice fields.`;
 
   const rows = Object.values(run.cells).reduce((a, c) => a + c.rows, 0);
-  $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).`;
+  const late = run.dataset.days_without_rain;
+  $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).${late.length ? ` It leaves out ${late.map(longDay).join(" and ")}, because the rain figures are not published yet.` : ""}`;
   if (!run.model) { $("model-table").hidden = $("model-note").hidden = true; return; }
   for (const [name, key] of [["A simple model (logistic regression)", "model"], ["“Low ground floods”, no model", "low_ground_rule"], ["Guessing", "guessing"]]) {
     const tr = add($("model").tBodies[0], "tr");

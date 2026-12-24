@@ -1,8 +1,36 @@
 # Kelantan flood pipeline
 
+[![CI](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml)
+[![See the floods](https://img.shields.io/badge/map-see_the_floods-257de0)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-555555)](LICENSE)
+
+![Apache Spark](https://img.shields.io/badge/Apache%20Spark-E25A1C?logo=apachespark&logoColor=white)
+![Apache Sedona](https://img.shields.io/badge/Apache%20Sedona-D22128)
+![PostGIS](https://img.shields.io/badge/PostGIS-4169E1?logo=postgresql&logoColor=white)
+![DuckDB](https://img.shields.io/badge/DuckDB-383838?logo=duckdb&logoColor=white)
+![Dagster](https://img.shields.io/badge/Dagster-4F43DD)
+![GeoParquet](https://img.shields.io/badge/GeoParquet-2E7D32)
+![Cloud Optimized GeoTIFF](https://img.shields.io/badge/Cloud%20Optimized%20GeoTIFF-5C6BC0)
+![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?logo=python&logoColor=white)
+
 Which roads and buildings did the water reach? This pipeline turns public radar images of Kelantan, Malaysia, into flood maps for the monsoons of 2024, 2025 and 2026, counts what the water reached in each district, and prepares a dataset for machine learning.
 
 Radar is used because it sees through cloud, which covers Kelantan for most of the monsoon. This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
+
+[![Flood maps of northern Kelantan playing date by date through three monsoons. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
+
+**[Open the map](https://yazidyaakub.github.io/kelantan-flood-pipeline/)** to pause it, pick a date, or see the whole state. The animation above is a recording of it.
+
+## Results
+
+- **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
+- **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 16 dates that can be compared, this ranges from 66% to 94%. On most dates the pipeline also maps water that Copernicus does not.
+- **Scale:** 26 satellite passes over the whole state at 10 metres, matched with height, land cover, rivers and rain into 229 million rows.
+- **A dataset for machine learning:** 2.7 million labelled cells, balanced between flooded and dry. To show it is usable, a simple model trained on 2024 and 2025 was tested on 2026: 73% correct (AUC 0.81), against 56% (AUC 0.65) for the rule "low ground floods".
+
+Every number comes from [the results file](results/results.json). **[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/latest).**
+
+## How it works
 
 ```mermaid
 flowchart TB
@@ -54,7 +82,7 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 
 ## Limits
 
-- Radar cannot see through trees and roofs, which cover most of Kelantan. Real flooding was larger than what is mapped here.
+- Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, nearly all of it on the northern plain. Real flooding was larger than what is mapped here.
 - "Reached" means flood water was mapped within 20 metres. It is an estimate, and does not mean damaged.
 - Some wet rice fields are still mapped as flood, mostly before the main floods.
 - The satellite passes every 6 days or so. Floods that came and went in between are missed.
@@ -79,7 +107,7 @@ uv run python -m flood finish kota-bharu
 make dagster                                      # or run the same steps from a browser
 ```
 
-The whole state runs on GitHub's free machines: see the [Full run](.github/workflows/full-run.yml) workflow.
+The whole state runs on GitHub's free machines, in about two hours: see the [Full run](.github/workflows/full-run.yml) workflow.
 
 ## Data
 

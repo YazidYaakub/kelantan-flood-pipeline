@@ -1,6 +1,6 @@
 The outputs of the full run shown on the [web page](https://yazidyaakub.github.io/kelantan-flood-pipeline/).
 
-- `training_dataset.parquet`: one row per 10-metre cell and satellite pass, as GeoParquet, with an equal number of flooded and dry cells. `split` says `train` (2024 and 2025) or `test` (2026). Facts: height (m), slope (degrees), distance to a river (m, at most 5,000), land cover ([ESA WorldCover codes](https://esa-worldcover.org/)), and rain in the 3 and 30 days before the pass (mm).
+- `training_dataset.parquet`: one row per 10-metre cell and satellite pass, as GeoParquet, with an equal number of flooded and dry cells. `split` says `train` (2024 and 2025) or `test` (2026). Facts: height (m), slope (degrees), distance to a river (m, at most 5,000), land cover ([ESA WorldCover codes](https://esa-worldcover.org/)), and rain in the 3 and 30 days before the pass (mm). The pass of 20 December 2026 is not in it, because its rain figures were not published yet.
 - `training_dataset.json`: its version, and which flood maps it was made from.
 - `flood-maps.tar.gz`: a Cloud Optimized GeoTIFF per pass. 0 dry, 1 flooded, 2 permanent water, 255 unknown.
 - `reached.tar.gz`: flood outlines, and the buildings and roads within 20 metres of them, as GeoParquet.

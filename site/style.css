@@ -55,6 +55,7 @@ button { font: inherit; cursor: pointer; }
 #replay > .note { grid-column: 1 / -1; margin: 0; }
 
 .scroll { overflow-x: auto; }
+.scroll + .note { margin-top: .75rem; }
 table { border-collapse: collapse; margin-top: .5rem; min-width: min(100%, 38rem); font-size: .95rem; }
 th, td { text-align: left; padding: .4rem 1.25rem .4rem 0; border-bottom: 1px solid var(--rule); }
 th { color: var(--soft); font-weight: 500; }
