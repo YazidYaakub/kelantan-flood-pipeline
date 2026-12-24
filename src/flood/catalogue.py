@@ -101,6 +101,8 @@ def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs
 
     def reference(day: date) -> Reference:
         maps = [i["assets"] for i in search(area, "GFM", whole_day(day), COPERNICUS)]
+        # A few recent ones do not say yet where they cannot judge, so they cannot be compared.
+        maps = [m for m in maps if "exclusion_mask" in m]
         return Reference(
             flooded=[store.keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
             excluded=[store.keep(m["exclusion_mask"]["href"], codes=True) for m in maps],

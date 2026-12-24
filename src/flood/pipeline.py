@@ -25,6 +25,7 @@ def refresh_pass(area: Area, inputs: Inputs, day: date, out: Path, database: str
     file = out / "passes" / f"{day}.json"
     if file.exists() and json.loads(file.read_text())["made_from"] == made_from:
         return False
+    print(f"mapping {day}", flush=True)
     summary = mapping.run(area, inputs, day, out, database)
     file.parent.mkdir(parents=True, exist_ok=True)
     part = file.with_suffix(".part")  # written last and in one go, so a crash means "not done"
