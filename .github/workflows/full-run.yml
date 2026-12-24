@@ -3,6 +3,9 @@ name: Full run
 # Maps all of Kelantan for every Monsoon on GitHub's free machines. Started by hand.
 on:
   workflow_dispatch:
+    inputs:
+      maps_from:
+        description: Number of an earlier run whose flood maps to use instead of making new ones
 
 permissions:
   contents: read
@@ -28,6 +31,7 @@ jobs:
   map:
     name: Map ${{ matrix.year }} ${{ matrix.direction }}
     needs: places
+    if: ${{ !inputs.maps_from }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -54,7 +58,11 @@ jobs:
 
   finish:
     name: Match cells and check
-    needs: map
+    needs: [places, map]
+    if: ${{ !cancelled() && needs.places.result == 'success' && (needs.map.result == 'success' || inputs.maps_from) }}
+    permissions:
+      contents: read
+      actions: read # to read an earlier run's files
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     env:
@@ -71,9 +79,12 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: map-*
+          run-id: ${{ inputs.maps_from || github.run_id }}
+          github-token: ${{ github.token }}
           merge-multiple: true
           path: out
       - run: uv sync --locked
+      - run: /usr/bin/time -v uv run python -m flood land kelantan
       - run: /usr/bin/time -v uv run python -m flood cells kelantan
       - run: du -sh out/*/* && df -h .
       - run: uv run python -m flood finish kelantan

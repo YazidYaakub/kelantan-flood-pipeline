@@ -25,6 +25,13 @@ def places() -> None:
     overture.extract(DATA / "overture" / overture.RELEASE)
 
 
+def land(area: str) -> None:
+    from flood.catalogue import ground
+    from flood.run import land
+
+    land(AREAS[area], ground(AREAS[area], DATA), OUT / area)
+
+
 def map_monsoon(area: str, year: int, direction: str) -> list[str]:
     from flood.catalogue import monsoon
 
@@ -69,11 +76,13 @@ if __name__ == "__main__":
     step.add_argument("area", choices=AREAS)
     step.add_argument("year", type=int)
     step.add_argument("direction", choices=["north", "south"])
-    for name in ("cells", "finish"):
+    for name in ("land", "cells", "finish"):
         steps.add_parser(name).add_argument("area", choices=AREAS)
     args = parser.parse_args()
     if args.step == "places":
         places()
+    elif args.step == "land":
+        land(args.area)
     elif args.step == "map":
         print("made:", map_monsoon(args.area, args.year, args.direction))
     elif args.step == "finish":

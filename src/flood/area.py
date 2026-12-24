@@ -26,8 +26,9 @@ class Area:
         left, top = self.left + col * CELL, self.top - row * CELL
         return replace(self, left=left, top=top, width=width, height=height)
 
-    def blocks(self, margin: int) -> Iterator[tuple["Area", tuple, tuple]]:
-        """Each block with some of its surroundings, where it goes, and how to trim it."""
+    def blocks(self, margin: int) -> Iterator[tuple["Area", tuple, tuple, tuple]]:
+        """Each block with its surroundings: as an Area, where the block goes, how to trim the
+        surroundings off, and where the block with its surroundings lies."""
         for row in range(0, self.height, self.block):
             for col in range(0, self.width, self.block):
                 bottom, right = (
@@ -40,6 +41,7 @@ class Area:
                     self.part(r0, c0, r1 - r0, c1 - c0),
                     (slice(row, bottom), slice(col, right)),
                     (slice(row - r0, bottom - r0), slice(col - c0, right - c0)),
+                    (slice(r0, r1), slice(c0, c1)),
                 )
 
 

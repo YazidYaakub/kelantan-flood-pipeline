@@ -11,6 +11,7 @@ from flood.area import CELL, Area
 from flood.pipeline import summaries
 
 TEST_YEAR = 2026
+HIGHEST = 2**63  # half the range of a hash, exactly representable
 FACTS = ("height", "slope", "river_metres", "land_cover", "rain_3_days", "rain_30_days")
 
 
@@ -26,14 +27,21 @@ def build(area: Area, out: Path, per_class: int) -> dict:
     # A hash of the place and day picks Cells evenly over the map. The same number comes from
     # each kind and each part of the split, as far as there are enough.
     db.execute(f"""
+        CREATE TABLE wanted AS SELECT if(year(day) = {TEST_YEAR}, 'test', 'train') AS split,
+            flooded, (least(1.0, (1.1 * {per_class} + 1000) / count(*)) * {HIGHEST})::UBIGINT
+                AS highest
+        FROM usable GROUP BY ALL""")
+    db.execute(f"""
         COPY (
             SELECT day, "row", col, flooded, split, district, {", ".join(FACTS)},
                 ST_Transform(ST_Point({area.left} + (col + 0.5) * {CELL},
                     {area.top} - ("row" + 0.5) * {CELL}), '{area.crs}', 'OGC:CRS84') AS geometry
             FROM (
                 SELECT *, if(year(day) = {TEST_YEAR}, 'test', 'train') AS split,
-                    hash(day, "row", col) AS lot
+                    hash(day, "row", col) // 2 AS lot
                 FROM usable)
+            -- Most rows can be passed over at once, instead of sorting billions of them.
+            JOIN wanted USING (split, flooded) WHERE lot <= highest
             QUALIFY row_number() OVER (PARTITION BY split, flooded ORDER BY lot, "row", col)
                 <= {per_class}
             ORDER BY day, "row", col

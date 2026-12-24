@@ -6,6 +6,7 @@ import urllib.error
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -31,16 +32,13 @@ MONSOON = (11, 12)
 RADAR = "sentinel-1-rtc"
 
 
-def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs, list[str]]:
-    """Everything needed to map one Monsoon from one Direction, downloaded once.
+class Store:
+    """Keeps the Area's part of every image it is asked for, so nothing is fetched twice."""
 
-    Also returns the days of Passes that cover too little of the Area to be used.
-    """
-    places = kept_places(folder)
-    items, too_small = radar(area, year, direction, places)
-    store = folder / area.name
+    def __init__(self, area: Area, folder: Path):
+        self.area, self.folder = area, folder / area.name
 
-    def keep(source: str, name: str = "", codes: bool = False) -> str:
+    def keep(self, source: str, name: str = "", codes: bool = False) -> str:
         name = name or source.split("?")[0].rsplit("/", 1)[-1]
         # Codes, such as "10 is trees", must never be averaged.
         how = Resampling.nearest if codes else Resampling.bilinear
@@ -51,52 +49,68 @@ def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs
                     GDAL_HTTP_MAX_RETRY=5,
                     GDAL_HTTP_RETRY_DELAY=5,
                 ):
-                    return raster.keep(area, source, store / name, how)
+                    return raster.keep(self.area, source, self.folder / name, how)
             except rasterio.errors.RasterioError:
                 if wait is None:
                     raise
                 time.sleep(wait)
         raise AssertionError
 
+    def files(self, collection: str, asset: str, codes: bool, when: str | None = None) -> list[str]:
+        found = search(self.area, collection, when)
+        # The key to Microsoft's files runs out, so each file asks for a fresh one.
+        return [
+            self.keep(f"{i['assets'][asset]['href']}?{token(collection)}", codes=codes)
+            for i in found
+        ]
+
+
+def ground(area: Area, folder: Path) -> Inputs:
+    """What does not change between Passes: the ground and what is on it."""
+    store = Store(area, folder)
+    return Inputs(
+        images=[],
+        height=store.files("cop-dem-glo-30", "data", codes=False),
+        land_cover=store.files("esa-worldcover", "map", True, "2021-01-01/2021-12-31"),
+        water_seen=store.files("jrc-gsw", "occurrence", codes=True),
+        reference={},
+        places=kept_places(folder),
+    )
+
+
+def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs, list[str]]:
+    """Everything needed to map one Monsoon from one Direction.
+
+    Also returns the days of Passes that cover too little of the Area to be used.
+    """
+    inputs, store = ground(area, folder), Store(area, folder)
+    items, too_small = radar(area, year, direction, inputs.places)
+
     def image(item: dict) -> Image:
         facts = item["properties"]
         product = item["assets"]["vh"]["href"].split("/")[-3]
-        files = []
-        for kind in ("vh", "vv"):
-            # The key to Microsoft's files runs out, so each file asks for a fresh one.
-            source = f"{item['assets'][kind]['href']}?{token(RADAR)}"
-            files.append(keep(source, f"{product}-{kind}.tif"))
+        files = [
+            store.keep(f"{item['assets'][kind]['href']}?{token(RADAR)}", f"{product}-{kind}.tif")
+            for kind in ("vh", "vv")
+        ]
         day = date.fromisoformat(facts["datetime"][:10])
         # Older entries do not say when they were processed. The product name still tells two
         # corrections of the same image apart.
         version = f"{facts.get('s1:processing_datetime', '')} {product}"
         return Image(item["id"], day, direction, *files, version)
 
-    def files(collection: str, asset: str, codes: bool, when: str | None = None) -> list[str]:
-        found = search(area, collection, when)
-        return [
-            keep(f"{i['assets'][asset]['href']}?{token(collection)}", codes=codes) for i in found
-        ]
-
     def reference(day: date) -> Reference:
         maps = [i["assets"] for i in search(area, "GFM", whole_day(day), COPERNICUS)]
         return Reference(
-            flooded=[keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
-            excluded=[keep(m["exclusion_mask"]["href"], codes=True) for m in maps],
+            flooded=[store.keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
+            excluded=[store.keep(m["exclusion_mask"]["href"], codes=True) for m in maps],
         )
 
     with ThreadPoolExecutor(6) as pool:
         images = list(pool.map(image, items))
         days = sorted({i.day for i in images if i.day.month in MONSOON})
         references = dict(zip(days, pool.map(reference, days), strict=True))
-    return Inputs(
-        images=images,
-        height=files("cop-dem-glo-30", "data", codes=False),
-        land_cover=files("esa-worldcover", "map", True, "2021-01-01/2021-12-31"),
-        water_seen=files("jrc-gsw", "occurrence", codes=True),
-        reference=references,
-        places=places,
-    ), too_small
+    return replace(inputs, images=images, reference=references), too_small
 
 
 def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[dict], list[str]]:

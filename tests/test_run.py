@@ -10,7 +10,7 @@ import pytest
 import rasterio
 
 from flood import cells, checker, dataset, pipeline, results
-from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN
+from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 
@@ -132,6 +132,7 @@ def rows(result, tmp_path_factory):
     summary, _, _, _ = result
     places = planted.places(folder)
     out = summary["out"]
+    land(planted.AREA, summary["inputs"], out)
     counts = cells.build(planted.AREA, places, planted.rainfall(folder / "rain"), out)
     file = f"{out}/cells/day=2024-11-29/*.parquet"
     table = duckdb.sql(f"SELECT * FROM '{file}'").df()
@@ -150,7 +151,7 @@ def test_each_cell_carries_facts_about_its_place(rows):
     cell = table.loc[(40, 40)]
     assert (cell.flooded, cell.district, cell.land_cover) == (True, "West", 40)
     assert (cell.height, cell.slope) == (0, 0)
-    assert cell.river_metres == pytest.approx(595)
+    assert cell.river_metres == pytest.approx(595, abs=10)  # to the nearest Cell
     assert table.loc[(40, 70)].district == "East"
 
 

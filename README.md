@@ -73,6 +73,7 @@ With real data, for the area around Kota Bharu. This downloads a few gigabytes:
 uv run python -m flood places                     # buildings, roads, rivers, districts
 uv run python -m flood map kota-bharu 2024 north  # flood maps, one direction at a time
 uv run python -m flood map kota-bharu 2024 south
+uv run python -m flood land kota-bharu            # height, slope, distance to rivers
 uv run python -m flood cells kota-bharu
 uv run python -m flood finish kota-bharu
 make dagster                                      # or run the same steps from a browser

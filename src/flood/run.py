@@ -29,6 +29,7 @@ ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
 EVEN_OUT = 9  # Cells
 HIDDEN = (10, 50, 95)  # land cover: trees, buildings, mangroves. Radar cannot see under them
 MARGIN = 128  # Cells around a block, so its edges come out the same as the middle
+FAR = 5_000  # metres: beyond this the exact distance to a river says little
 WHOLE = 0.95  # share of the Area a Pass must cover to be counted
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
@@ -76,11 +77,11 @@ def images_for(inputs: Inputs, day: date) -> tuple[list[Image], list[Image]]:
 
 def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
     after, dry = images_for(inputs, day)
-    inside = within(area, inputs.places.districts)
+    inside = covered_by(area, inputs.places.districts)  # the rest is sea or a neighbour's land
     result = np.full(inside.shape, UNKNOWN, "uint8")
     seen = 0
     agreed = Counter()
-    for block, place, trim in area.blocks(MARGIN):
+    for block, place, trim, _ in area.blocks(MARGIN):
         if not inside[place].any():
             continue
         found, visible = flood_map(block, inputs, day, after, dry)
@@ -113,18 +114,19 @@ def hectares(cells: int) -> float:
     return cells * CELL**2 / 10_000
 
 
-def within(area: Area, districts: str) -> np.ndarray:
-    """Which Cells lie in the districts. The rest of the grid is sea or a neighbour's land."""
+def covered_by(area: Area, file: str, where: str = "true", touched: bool = False) -> np.ndarray:
+    """Which Cells lie under the shapes in a file."""
     db = duckdb.connect()
     db.execute("INSTALL spatial; LOAD spatial; SET geometry_always_xy = true")
     shapes = db.execute(
         f"""SELECT ST_AsWKB(ST_Transform(geometry, 'OGC:CRS84', '{area.crs}'))
-        FROM read_parquet('{districts}')"""
+        FROM read_parquet('{file}') WHERE {where}"""
     ).fetchall()
     return features.rasterize(
         [wkb.loads(bytes(s)) for (s,) in shapes],
         out_shape=(area.height, area.width),
         transform=area.transform,
+        all_touched=touched,
         dtype="uint8",
     ).astype(bool)
 
@@ -154,18 +156,24 @@ def flood_map(block: Area, inputs: Inputs, day: date, after, dry) -> tuple[np.nd
 
 
 def land(area: Area, inputs: Inputs, out: Path) -> None:
-    """Height, slope and land cover on the Area's Cells, for the Training dataset."""
+    """What the ground is like on the Area's Cells, for the Training dataset."""
+    in_river = covered_by(area, inputs.places.rivers, "class IN ('river', 'canal')", touched=True)
     grids = {
         "height": np.full((area.height, area.width), np.nan, "float32"),
         "slope": np.full((area.height, area.width), np.nan, "float32"),
+        "river_metres": np.full((area.height, area.width), FAR, "float32"),
         "land_cover": np.zeros((area.height, area.width), "uint8"),
     }
-    for block, place, trim in area.blocks(MARGIN):
+    for block, place, trim, _ in area.blocks(MARGIN):
         ground = raster.read(block, inputs.height)
         cover = raster.read(block, inputs.land_cover, Resampling.nearest)
         grids["height"][place] = ground[trim]
         grids["slope"][place] = slope(ground)[trim]
         grids["land_cover"][place] = np.nan_to_num(cover[trim])
+    for _, place, trim, around in area.blocks(FAR // CELL):
+        if (river := in_river[around]).any():
+            metres = ndimage.distance_transform_edt(~river)[trim] * CELL
+            grids["river_metres"][place] = np.minimum(metres, FAR)
     for name in list(grids):
         values = grids.pop(name)
         nodata = 0 if name == "land_cover" else float("nan")

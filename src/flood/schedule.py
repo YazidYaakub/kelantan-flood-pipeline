@@ -42,7 +42,13 @@ def flood_maps(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
     return dg.MaterializeResult(metadata={"passes made": made, "count": len(made)})
 
 
-@dg.asset(group_name="flood", deps=[flood_maps])
+@dg.asset(group_name="flood", deps=[places])
+def land() -> None:
+    """Height, slope, land cover and distance to rivers."""
+    steps.land(AREA)
+
+
+@dg.asset(group_name="flood", deps=[flood_maps, land])
 def matched_cells() -> dg.MaterializeResult:
     """Judged Cells with their place and the rain before, on Spark with Sedona."""
     rows = steps.match_cells(AREA)
@@ -64,5 +70,5 @@ def may_be_published() -> dg.AssetCheckResult:
 
 
 defs = dg.Definitions(
-    assets=[places, flood_maps, matched_cells, results], asset_checks=[may_be_published]
+    assets=[places, land, flood_maps, matched_cells, results], asset_checks=[may_be_published]
 )
