@@ -19,6 +19,7 @@ CLEAR_DROP = -3  # dB: half the usual strength
 DRY_SEASON = (8, 9, 10)  # months, just before the Monsoon
 SMOOTHING = 5  # Cells
 ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
+EVEN_OUT = 9  # Cells
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
 
@@ -85,6 +86,8 @@ def decibels(strength: np.ndarray) -> np.ndarray:
 
 
 def slope(height: np.ndarray) -> np.ndarray:
+    """In degrees. The height data includes trees and roofs, so it is evened out first."""
+    height = ndimage.uniform_filter(height, EVEN_OUT)
     down, across = np.gradient(height, CELL)
     return np.degrees(np.arctan(np.hypot(down, across)))
 

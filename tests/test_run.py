@@ -64,3 +64,8 @@ def test_the_flood_map_is_a_cloud_optimized_geotiff_on_the_area(result):
     assert structure["LAYOUT"] == "COG"
     assert profile["transform"] == planted.AREA.transform
     assert profile["nodata"] == UNKNOWN
+
+
+def test_trees_on_flat_ground_are_not_a_steep_slope(result):
+    _, found, _, _ = result
+    assert (found[0:18, 40:63] == DRY).all()

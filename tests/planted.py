@@ -28,6 +28,7 @@ SPECK = np.s_[70:76, 10:16]  # 0.36 hectares: too small to trust
 HILL = np.s_[0:120, 100:120]
 FLOOD_ON_HILL = np.s_[30:50, 104:116]
 FIELD = np.s_[66:86, 40:70]  # smooth ground, always dark from the south but not from the north
+TREES = np.s_[8:11, 50:53]  # the height data includes treetops
 MISSING = np.s_[110:120, 0:40]
 
 
@@ -91,6 +92,7 @@ def inputs(folder: Path) -> Inputs:
 
     height = np.zeros((SIZE, SIZE), "float32")
     height[HILL] = np.arange(1, 21) * 5.0  # climbs 5 m every 10 m: about 27 degrees
+    height[TREES] = 10
     water_seen = np.zeros((SIZE, SIZE), "uint8")
     water_seen[RIVER] = 100  # percent of the years it was water
     return Inputs(
