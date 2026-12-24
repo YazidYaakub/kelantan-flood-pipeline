@@ -13,13 +13,13 @@
 ![Cloud Optimized GeoTIFF](https://img.shields.io/badge/Cloud%20Optimized%20GeoTIFF-5C6BC0)
 ![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?logo=python&logoColor=white)
 
-Which roads and buildings did the water reach? This pipeline turns public radar images of Kelantan, Malaysia, into flood maps for the monsoons of 2024, 2025 and 2026, counts what the water reached in each district, and prepares a dataset for machine learning.
+Which roads and buildings did the water reach? This pipeline turns public radar images of Kelantan, Malaysia, into flood maps for three monsoons, counts what the water reached in each district, and prepares a dataset for machine learning. It is still following the 2026 monsoon: a daily check maps every new satellite pass.
 
 Radar is used because it sees through cloud, which covers Kelantan for most of the monsoon. This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
 
 [![Flood maps of northern Kelantan playing date by date through three monsoons. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
 
-**[Open the map](https://yazidyaakub.github.io/kelantan-flood-pipeline/)** to pause it, pick a date, or see the whole state. The animation above is a recording of it.
+**[Open the map](https://yazidyaakub.github.io/kelantan-flood-pipeline/)** to pause it, pick a date, or see the whole state. The animation above is a recording of it. The times and counts are from the real run.
 
 ## Results
 
@@ -28,7 +28,7 @@ Radar is used because it sees through cloud, which covers Kelantan for most of t
 - **Scale:** 26 satellite passes over the whole state at 10 metres, matched with height, land cover, rivers and rain into 229 million rows.
 - **A dataset for machine learning:** 2.7 million labelled cells, balanced between flooded and dry. To show it is usable, a simple model trained on 2024 and 2025 was tested on 2026: 73% correct (AUC 0.81), against 56% (AUC 0.65) for the rule "low ground floods".
 
-Every number comes from [the results file](results/results.json). **[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/latest).**
+**[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is a fixed copy that never changes.
 
 ## How it works
 
@@ -37,9 +37,9 @@ flowchart TB
   radar[Sentinel-1 radar images]
   land[Height, land cover,<br>permanent water]
   overture[Buildings, roads,<br>rivers, districts]
-  rain[Daily rainfall]
+  rain[Daily rainfall,<br>with a backup source]
 
-  subgraph dagster [Dagster runs each monsoon]
+  subgraph dagster [Dagster, started by a daily check on GitHub Actions]
     maps[Flood map per pass<br>rasterio, Cloud Optimized GeoTIFF]
     reached[Buildings and roads reached<br>PostGIS, recounted in DuckDB]
     cells[Each 10 m cell with its place and rain<br>Apache Sedona on Spark]
@@ -57,6 +57,8 @@ flowchart TB
   cells --> dataset
   reached --> checker
   dataset --> checker
+  dataset --> model[Simple model<br>scikit-learn]
+  checker -->|passes| live[GitHub release<br>and web page]
 ```
 
 ## How flooding is found
@@ -71,7 +73,14 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 | Steep slopes cast radar shadows | Calls them unknown |
 | An image arrives twice, or is corrected later | Uses the newest, and remakes only the maps that depend on it |
 | A pass covers only part of the state | Leaves it out of the counts and lists it |
+| Rainfall is published weeks late | Fills the missing days from a second source, and marks those rows |
 | Rain on the day of the pass would give the answer away | Counts only rain from before that day |
+
+## How it stays up to date
+
+Once a day, a [GitHub Actions job](.github/workflows/daily-check.yml) asks whether the satellite has passed since the last run. If it has, Dagster fetches only the new images, maps them and rebuilds the dataset and the page. If the checker finds a problem, nothing is published and the page keeps its last good results. The satellite covers all of Kelantan about every 6 days, so this is not live monitoring. The 2026 monsoon is followed to the end of March 2027; 2024 and 2025 cover November and December.
+
+There is no server to pay for: the results live in a [GitHub release](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).
 
 ## How it is checked
 
@@ -104,10 +113,11 @@ uv run python -m flood map kota-bharu 2024 south
 uv run python -m flood land kota-bharu            # height, slope, distance to rivers
 uv run python -m flood cells kota-bharu
 uv run python -m flood finish kota-bharu
+uv run python -m flood page kota-bharu            # then open site/ with any web server
 make dagster                                      # or run the same steps from a browser
 ```
 
-The whole state runs on GitHub's free machines, in about two hours: see the [Full run](.github/workflows/full-run.yml) workflow.
+The whole state runs on GitHub's free machines, in about two hours: see the [Full run](.github/workflows/full-run.yml) workflow. It is needed only when the rules change.
 
 ## Data
 
@@ -118,6 +128,7 @@ The whole state runs on GitHub's free machines, in about two hours: see the [Ful
 | [ESA WorldCover 2021](https://esa-worldcover.org/) | Land cover | CC BY 4.0 |
 | [JRC Global Surface Water](https://global-surface-water.appspot.com/) | Permanent water | Free with credit: EC JRC/Google |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3) | Rainfall | CC BY 4.0. Climate Hazards Center, UC Santa Barbara |
+| [Open-Meteo](https://open-meteo.com/) | Backup rainfall, and river flow simulated by Copernicus GloFAS | CC BY 4.0, free for non-commercial use |
 | [Overture Maps](https://docs.overturemaps.org/attribution/) | Buildings, roads, rivers, districts | ODbL. © OpenStreetMap contributors, Overture Maps Foundation and others |
 | [Copernicus GFM](https://global-flood.emergency.copernicus.eu/) | Comparison only | Open with credit to the Copernicus Emergency Management Service |
 
