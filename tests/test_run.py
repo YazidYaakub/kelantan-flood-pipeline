@@ -9,7 +9,7 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, pipeline
+from flood import cells, checker, dataset, pipeline, results
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -188,3 +188,24 @@ def test_a_corrected_image_rebuilds_only_the_passes_that_use_it(result):
     # Pass is rebuilt too, as this delivery no longer holds its corrected image.
     assert pipeline.refresh(planted.AREA, inputs, out, DATABASE) == ["2024-11-29"]
     assert pipeline.refresh(planted.AREA, corrected("dry-north-1"), out, DATABASE) == ["2024-12-04"]
+
+
+def test_the_dataset_is_balanced_versioned_and_split_by_year(result, rows):
+    summary, _, _, _ = result
+    out = summary["out"]
+    made = dataset.build(planted.AREA, out, per_class=300)
+    table = duckdb.sql(f"SELECT * FROM '{out}/training_dataset.parquet'").df()
+    assert table.groupby("flooded").size().to_dict() == {False: 300, True: 300}
+    assert not table.duplicated(["day", "row", "col"]).any()
+    assert set(table.split) == {"train"}  # 2026 is kept for testing
+    assert "seen" not in table and "agreement" not in table
+    assert made["rows"] == 600
+    assert dataset.build(planted.AREA, out, per_class=300)["version"] == made["version"]
+
+
+def test_the_whole_run_passes_the_checker(result, rows):
+    summary, _, _, _ = result
+    out = summary["out"]
+    pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
+    dataset.build(planted.AREA, out, per_class=300)
+    assert checker.check(results.build(planted.AREA, out)) == []

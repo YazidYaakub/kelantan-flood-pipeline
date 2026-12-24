@@ -67,7 +67,10 @@ def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs
             source = f"{item['assets'][kind]['href']}?{token(RADAR)}"
             files.append(keep(source, f"{product}-{kind}.tif"))
         day = date.fromisoformat(facts["datetime"][:10])
-        return Image(item["id"], day, direction, *files, facts["s1:processing_datetime"])
+        # Older entries do not say when they were processed. The product name still tells two
+        # corrections of the same image apart.
+        version = f"{facts.get('s1:processing_datetime', '')} {product}"
+        return Image(item["id"], day, direction, *files, version)
 
     def files(collection: str, asset: str, codes: bool, when: str | None = None) -> list[str]:
         found = search(area, collection, when)

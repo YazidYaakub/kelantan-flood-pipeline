@@ -1,0 +1,68 @@
+"""The same steps in Dagster: `make dagster`, then open http://localhost:3000.
+
+A partition is one Monsoon seen from one Direction, because its Passes share a Dry image.
+Within it, only Passes whose images or rules changed are made again.
+"""
+
+import json
+import os
+
+import dagster as dg
+
+from flood import __main__ as steps
+from flood import checker
+
+AREA = os.environ.get("FLOOD_AREA", "kota-bharu")
+OUT = steps.OUT / AREA
+monsoons = dg.MultiPartitionsDefinition(
+    {
+        "year": dg.StaticPartitionsDefinition(["2024", "2025", "2026"]),
+        "direction": dg.StaticPartitionsDefinition(["north", "south"]),
+    }
+)
+
+
+@dg.asset(group_name="flood")
+def places() -> None:
+    """Buildings, roads, rivers and districts from Overture Maps."""
+    steps.places()
+
+
+@dg.asset(
+    group_name="flood",
+    deps=[places],
+    partitions_def=monsoons,
+    backfill_policy=dg.BackfillPolicy.multi_run(1),
+    retry_policy=dg.RetryPolicy(max_retries=2, delay=60),
+)
+def flood_maps(context: dg.AssetExecutionContext) -> dg.MaterializeResult:
+    """One Flood map per Pass, with the buildings and roads the water Reached."""
+    key = context.partition_key.keys_by_dimension
+    made = steps.map_monsoon(AREA, int(key["year"]), key["direction"])
+    return dg.MaterializeResult(metadata={"passes made": made, "count": len(made)})
+
+
+@dg.asset(group_name="flood", deps=[flood_maps])
+def matched_cells() -> dg.MaterializeResult:
+    """Judged Cells with their place and the rain before, on Spark with Sedona."""
+    rows = steps.match_cells(AREA)
+    return dg.MaterializeResult(metadata={"rows": sum(rows.values()), "by pass": rows})
+
+
+@dg.asset(group_name="flood", deps=[matched_cells])
+def results() -> dg.MaterializeResult:
+    """The Training dataset, the simple model and the results file."""
+    steps.finish(AREA)
+    made = json.loads((OUT / "training_dataset.json").read_text())
+    return dg.MaterializeResult(metadata={"dataset version": made["version"], "rows": made["rows"]})
+
+
+@dg.asset_check(asset=results, blocking=True)
+def may_be_published() -> dg.AssetCheckResult:
+    problems = checker.check(json.loads((OUT / "results.json").read_text()))
+    return dg.AssetCheckResult(passed=not problems, metadata={"problems": problems})
+
+
+defs = dg.Definitions(
+    assets=[places, flood_maps, matched_cells, results], asset_checks=[may_be_published]
+)

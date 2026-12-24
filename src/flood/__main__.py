@@ -8,6 +8,7 @@ python -m flood cells AREA            match judged Cells with their place and ra
 import argparse
 import json
 import os
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from flood.area import AREAS
 
 DATA = Path(os.environ.get("FLOOD_DATA", "data"))
 OUT = Path(os.environ.get("FLOOD_OUT", "out"))
+PER_CLASS = 1_000_000  # rows of each kind, in each part of the split
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 
 
@@ -46,6 +48,18 @@ def match_cells(area: str) -> dict[str, int]:
     return cells.build(AREAS[area], kept_places(DATA), DATA / "rain", out)
 
 
+def finish(area: str) -> int:
+    from flood import checker, dataset, model, results
+
+    out = OUT / area
+    made = dataset.build(AREAS[area], out, PER_CLASS)
+    # The model needs both parts of the split. A run of a single year has only one.
+    if len({part["split"] for part in made["by_split"]}) == 2:
+        model.test(out)
+    results.build(AREAS[area], out)
+    return checker.report(out / "results.json")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(prog="flood", description=__doc__)
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
@@ -55,12 +69,14 @@ if __name__ == "__main__":
     step.add_argument("area", choices=AREAS)
     step.add_argument("year", type=int)
     step.add_argument("direction", choices=["north", "south"])
-    step = steps.add_parser("cells")
-    step.add_argument("area", choices=AREAS)
+    for name in ("cells", "finish"):
+        steps.add_parser(name).add_argument("area", choices=AREAS)
     args = parser.parse_args()
     if args.step == "places":
         places()
     elif args.step == "map":
         print("made:", map_monsoon(args.area, args.year, args.direction))
+    elif args.step == "finish":
+        sys.exit(finish(args.area))
     else:
         print(json.dumps(match_cells(args.area), indent=2))
