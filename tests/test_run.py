@@ -69,3 +69,12 @@ def test_the_flood_map_is_a_cloud_optimized_geotiff_on_the_area(result):
 def test_trees_on_flat_ground_are_not_a_steep_slope(result):
     _, found, _, _ = result
     assert (found[0:18, 40:63] == DRY).all()
+
+
+def test_agreement_with_the_reference_counts_only_cells_both_can_judge(result):
+    summary, _, _, _ = result
+    # 30 rows are judged. Ours covers columns 30 to 80, theirs 35 to 85.
+    assert summary["agreement"]["both"] == pytest.approx(13.5, abs=0.1)
+    assert summary["agreement"]["only_ours"] == pytest.approx(1.5, abs=0.1)
+    assert summary["agreement"]["only_reference"] == pytest.approx(1.5, abs=0.1)
+    assert summary["agreement"]["overlap"] == pytest.approx(0.82, abs=0.01)

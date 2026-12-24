@@ -12,13 +12,16 @@ import rasterio
 from affine import Affine
 
 from flood.area import Area
-from flood.run import Image, Inputs
+from flood.run import Image, Inputs, Reference
 
 SIZE = 120
 AREA = Area("planted", "EPSG:32648", left=400_000, top=680_000, width=SIZE, height=SIZE)
 FLOOD_DAY = date(2024, 11, 29)
 
 FIELD_DARK = 0.007  # about -21 dB
+# What the Reference flood map says: the same flood, 5 Cells further east, partly not judged.
+REFERENCE_FLOOD = np.s_[20:60, 35:85]
+REFERENCE_EXCLUDED = np.s_[20:30, 0:120]
 GROUND, WATER = 0.040, 0.0025  # radar strength: about -14 dB and -26 dB
 OTHER_SIDE = 0.0125  # the same ground from the other Direction: -19 dB
 
@@ -97,7 +100,15 @@ def inputs(folder: Path) -> Inputs:
     height[TREES] = 10
     water_seen = np.zeros((SIZE, SIZE), "uint8")
     water_seen[RIVER] = 100  # percent of the years it was water
+    reference = np.zeros((SIZE, SIZE), "uint8")
+    reference[REFERENCE_FLOOD] = 1
+    excluded = np.zeros((SIZE, SIZE), "uint8")
+    excluded[REFERENCE_EXCLUDED] = 1
     return Inputs(
+        reference=Reference(
+            flooded=[write(folder / "reference.tif", reference, nodata=255)],
+            excluded=[write(folder / "excluded.tif", excluded, nodata=255)],
+        ),
         images=images,
         # Height comes in tiles that do not say which Cells they cover, as the real ones do.
         height=[

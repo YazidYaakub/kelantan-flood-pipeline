@@ -7,14 +7,17 @@ from datetime import date
 from rasterio.warp import transform_bounds
 
 from flood.area import CELL, Area
-from flood.run import DRY_SEASON, Image, Inputs
+from flood.run import DRY_SEASON, Image, Inputs, Reference
 
 API = "https://planetarycomputer.microsoft.com/api"
+MICROSOFT = f"{API}/stac/v1"
+COPERNICUS = "https://stac.eodc.eu/api/v1"  # the Global Flood Monitoring maps
 DIRECTIONS = {"ascending": "north", "descending": "south"}
 
 
 def find(area: Area, day: date) -> Inputs:
     """The images of one Pass and its Dry season, with the ground's height and usual water."""
+    whole_day = f"{day}T00:00:00Z/{day}T23:59:59Z"
     dry = f"{day.year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{day.year}-{DRY_SEASON[-1]}-31T23:59:59Z"
     images = [
         Image(
@@ -23,13 +26,18 @@ def find(area: Area, day: date) -> Inputs:
             DIRECTIONS[item["properties"]["sat:orbit_state"]],
             item["assets"]["vh"]["href"],
         )
-        for when in (dry, f"{day}T00:00:00Z/{day}T23:59:59Z")
+        for when in (dry, whole_day)
         for item in search(area, "sentinel-1-rtc", when)
     ]
+    flood_maps = [item["assets"] for item in search(area, "GFM", whole_day, COPERNICUS)]
     return Inputs(
         images=signed("sentinel-1-rtc", images),
         height=files(area, "cop-dem-glo-30", "data"),
         water_seen=files(area, "jrc-gsw", "occurrence"),
+        reference=Reference(
+            flooded=[a["ensemble_flood_extent"]["href"] for a in flood_maps],
+            excluded=[a["exclusion_mask"]["href"] for a in flood_maps],
+        ),
     )
 
 
@@ -43,14 +51,16 @@ def signed(collection: str, images: list[Image]) -> list[Image]:
     return [Image(i.name, i.day, i.direction, f"{i.file}?{key}") for i in images]
 
 
-def search(area: Area, collection: str, when: str | None = None) -> list[dict]:
+def search(
+    area: Area, collection: str, when: str | None = None, api: str = MICROSOFT
+) -> list[dict]:
     right, bottom = area.left + area.width * CELL, area.top - area.height * CELL
     box = transform_bounds(area.crs, "EPSG:4326", area.left, bottom, right, area.top)
     query = {"collections": [collection], "bbox": box, "limit": 250}
     if when:
         query["datetime"] = when
     request = urllib.request.Request(
-        f"{API}/stac/v1/search", json.dumps(query).encode(), {"Content-Type": "application/json"}
+        f"{api}/search", json.dumps(query).encode(), {"Content-Type": "application/json"}
     )
     found = fetch(request)
     if any(link["rel"] == "next" for link in found["links"]):

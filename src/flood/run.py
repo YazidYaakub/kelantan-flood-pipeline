@@ -33,10 +33,19 @@ class Image:
 
 
 @dataclass(frozen=True)
+class Reference:
+    """The Reference flood map of the same Pass."""
+
+    flooded: list[str]
+    excluded: list[str]  # where its makers say radar cannot tell
+
+
+@dataclass(frozen=True)
 class Inputs:
     images: list[Image]
     height: list[str]
     water_seen: list[str]
+    reference: Reference
 
 
 def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
@@ -70,7 +79,24 @@ def run(area: Area, inputs: Inputs, day: date, out: Path) -> dict:
         "dry_days": [str(d) for d in dry_days],
         "covered": float(1 - np.isnan(signal).mean()),
         "hectares": {n: int((result == v).sum()) * CELL**2 / 10_000 for n, v in names.items()},
+        "agreement": agreement(area, result, inputs.reference),
     }
+
+
+def agreement(area: Area, ours: np.ndarray, reference: Reference) -> dict:
+    """How far two Flood maps overlap, in hectares, on Cells both can judge."""
+    theirs = raster.read(area, reference.flooded, Resampling.nearest)
+    excluded = raster.read(area, reference.excluded, Resampling.nearest)
+    judged = np.isin(ours, (DRY, FLOODED)) & ~np.isnan(theirs) & (excluded == 0)
+    counts = {
+        "judged": judged,
+        "both": judged & (ours == FLOODED) & (theirs == 1),
+        "only_ours": judged & (ours == FLOODED) & (theirs == 0),
+        "only_reference": judged & (ours == DRY) & (theirs == 1),
+    }
+    hectares = {name: int(cells.sum()) * CELL**2 / 10_000 for name, cells in counts.items()}
+    either = hectares["both"] + hectares["only_ours"] + hectares["only_reference"]
+    return {**hectares, "overlap": hectares["both"] / either if either else None}
 
 
 def decibels(strength: np.ndarray) -> np.ndarray:
