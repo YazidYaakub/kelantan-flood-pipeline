@@ -5,7 +5,7 @@ const share = (v) => `${Math.round(v * 100)}%`;
 const longDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
 const shortDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
 const spent = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
-const many = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole.format(n));
+const many = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole.format(n));
 const NARROW = matchMedia("(max-width: 820px)"); // as in style.css
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -401,7 +401,7 @@ function models(run) {
   const best = order.filter(([n]) => rules.includes(n)).at(-1), top = order.at(-1);
   $("models-says").textContent = `Random Forest, XGBoost and logistic regression were compared with two simple rules that need no model: "same as the last pass" and "where it flooded before". Each was trained on some monsoons and tested on a later one. ${rules.includes(top[0]) ? "No model did better than the best rule, so the rule is used." : `The best model scored ${score2(top[1].ranking)}, the best rule ${score2(best[1].ranking)}.`}`;
   const luck = top[1].all.share_flooded;
-  $("models-note").textContent = `The ranking score says how well the places that flooded are at the top of the list. Pure luck gets ${score2(luck)}, because only ${(luck * 100).toFixed(1)}% of the ground that can be judged was flooded, and 1 is perfect. The choice was made on monsoons before ${m.kept_aside.monsoon}. That one was looked at once, afterwards.`;
+  $("models-note").textContent = `The ranking score says how well the places that flooded are at the top of the list. Pure luck gets ${score2(luck)}, because only ${(luck * 100).toFixed(1)}% of the ground that can be judged was flooded, and 1 is perfect. The choice was made on monsoons before ${m.kept_aside.monsoon}. That one played no part in it. It was scored twice: the first time showed an error in the training data, which was then fixed for every model.`;
   add($("decisions"), "li", {}, `In use now: ${called(m.in_use)}${m.trained_until ? `, trained on passes up to ${longDay(m.trained_until)}` : ""}.`);
   for (const r of run.record.slice(-5).reverse()) {
     const why = !r.compared ? "too little flood to compare the models on" : r.took_over ? "the new model did better over five passes and took over" : `the models were compared on ${r.passes_compared} of the 5 passes needed, and the one in use stays`;
@@ -412,7 +412,7 @@ function models(run) {
 function rest(run, passes) {
   const peak = passes.find((p) => p.day === run.peak).hectares;
   const land = peak.dry + peak.flooded + peak.unknown;
-  $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of Kelantan, which is mostly forest. The rest is called unknown, not dry, so the real flood was larger than this.`;
+  $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of Kelantan, which is mostly forest. The rest is called unknown, not dry, so the real flood was larger than this. The forecast leaves that ground out too, so it says nothing about water under trees or between houses.`;
 
   const body = $("official").tBodies[0], compared = [];
   for (const p of passes) {

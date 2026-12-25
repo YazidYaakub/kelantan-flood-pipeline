@@ -64,7 +64,7 @@ def choose(out: Path) -> dict:
 
 
 def look_at_the_last(out: Path) -> dict:
-    """Scores everything once on the Monsoon that was kept aside, with the limits as chosen."""
+    """Scores everything on the Monsoon that was kept aside, with the limits as chosen."""
     file = out / "model" / "choice.json"
     choice = json.loads(file.read_text())
     rows = load(out)
