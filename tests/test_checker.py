@@ -86,3 +86,47 @@ def test_a_spoiled_file_is_refused(change, says):
     results = copy.deepcopy(GOOD)
     change(results)
     assert any(says in problem for problem in checker.check(results))
+
+
+FORECAST = {
+    "issue_day": "2026-12-26",
+    "made_at": "2026-12-26T09:20:00+00:00",
+    "model": {"name": "a model", "limit": 0.4, "trained_until": "2026-12-20"},
+    "last_pass": "2026-12-20",
+    "rain_until": "2026-12-25",
+    "rain_forecast": "live",
+    "leads": {
+        str(n): {
+            "day": f"2026-12-{26 + n}",
+            "districts": {"A": dict(DISTRICT), "B": dict(DISTRICT)},
+            "recount": {"buildings": 20, "road_km": 8.0},
+        }
+        for n in (1, 2, 3)
+    },
+}
+
+
+def test_a_good_forecast_passes():
+    assert checker.check_forecasts([FORECAST]) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    [
+        (spoil(["last_pass"], "2026-12-26"), "a pass on or after"),
+        (spoil(["rain_until"], "2026-12-26"), "rain that fell on or after"),
+        (spoil(["model", "trained_until"], "2026-12-27"), "a model that learned on or after"),
+        (spoil(["made_at"], "2026-12-28T09:20:00+00:00"), "not made on its issue day"),
+        (spoil(["model", "limit"], 40), "not a chance"),
+        (spoil(["leads", "2", "day"], "2026-12-29"), "lead 2 is for the wrong day"),
+        (spoil(["leads", "1", "recount", "buildings"], 21), "DuckDB 21"),
+    ],
+)
+def test_a_forecast_that_saw_the_future_is_refused(change, says):
+    record = copy.deepcopy(FORECAST)
+    change(record)
+    assert any(says in problem for problem in checker.check_forecasts([record]))
+
+
+def test_two_forecasts_for_one_day_are_refused():
+    assert "twice" in checker.check_forecasts([FORECAST, FORECAST])[0]

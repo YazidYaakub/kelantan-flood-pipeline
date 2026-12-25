@@ -12,8 +12,9 @@ from datetime import date, timedelta
 import duckdb
 import planted
 import pytest
+import rasterio
 
-from flood import cells, dataset, history, pipeline, rain, rain_ahead
+from flood import cells, checker, dataset, forecast, history, models, pipeline, rain, rain_ahead
 from flood.run import land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -111,3 +112,60 @@ def test_rows_for_a_forecast_are_made_like_those_the_model_learned_from(three, t
     learned = table.loc[("2024-11-26", 1, *WEST)]
     for name in cells.KNOWN:
         assert row[name] == pytest.approx(learned[name]), name
+
+
+ISSUE = date(2023, 11, 25)
+
+
+def make(three, issue=ISSUE, model=None, out=None):
+    inputs, usual, water, _ = three
+    model = model or models.LastPass()
+    return forecast.make(planted.AREA, inputs.places, water, out or usual, issue, model, DATABASE)
+
+
+@pytest.fixture(scope="module")
+def made(three):
+    return make(three)
+
+
+def chances(three, issue, lead):
+    with rasterio.open(three[1] / "forecasts" / str(issue) / f"chance-{lead}.tif") as f:
+        return f.read(1)
+
+
+def test_a_forecast_says_where_it_will_be_wet_and_what_that_reaches(three, made):
+    found = chances(three, ISSUE, 1)
+    assert (found[WEST], found[EAST], found[FAR]) == (100, 0, 0)  # as on 20 November 2023
+    assert found[planted.HILL][60, 10] == 255  # never judged
+    tomorrow = made["leads"]["1"]
+    assert (tomorrow["day"], tomorrow["hectares"]) == ("2023-11-26", pytest.approx(10, abs=0.2))
+    # Of the four planted buildings, one lies in the western half.
+    assert tomorrow["districts"]["West"]["buildings"] == tomorrow["recount"]["buildings"] == 1
+
+
+def test_a_forecast_says_what_was_known(made):
+    assert made["last_pass"] == "2023-11-20"
+    assert made["rain_until"] == "2023-11-24"
+    assert made["rain_forecast"] == "stand-in"
+    assert checker.check_forecasts([made]) == []
+
+
+def test_a_saved_forecast_is_never_made_again(three, made):
+    before = chances(three, ISSUE, 1)
+    assert make(three, model=models.History()) is None
+    assert (chances(three, ISSUE, 1) == before).all()
+    assert forecast.records(three[1]) == [made]
+
+
+def test_a_missed_day_leaves_a_gap_and_does_not_stop_the_next(three, made, tmp_path):
+    out = shutil.copytree(three[1], tmp_path / "out")
+    make(three, date(2024, 11, 23), models.History(), out)
+    make(three, date(2024, 11, 25), models.History(), out)
+    days = [r["issue_day"] for r in forecast.records(out)]
+    assert days == ["2023-11-25", "2024-11-23", "2024-11-25"]
+
+
+def test_without_forecast_rain_there_is_no_forecast(three):
+    with pytest.raises(LookupError, match="no forecast rain"):
+        make(three, date(2024, 12, 24))
+    assert not (three[1] / "forecasts" / "2024-12-24").exists()

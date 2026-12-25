@@ -1,0 +1,105 @@
+"""Makes the Forecast of one issue day and saves it for good.
+
+A Forecast is a map for each lead: from 0 to 100, how likely each Cell is to be flooded on that
+day. It is written once. A second run on the same day changes nothing, so what was said before
+a flood can be compared with what came.
+"""
+
+import hashlib
+import json
+import shutil
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import duckdb
+import numpy as np
+
+from flood import cells, rain, rain_ahead, raster
+from flood.area import Area
+from flood.rain_ahead import LEADS
+from flood.reached import Places, reached
+
+NO_CHANCE = 255  # radar was never able to judge this Cell, so nothing can be learned about it
+BATCH = 1_000  # of DuckDB's own chunks: about two million rows
+
+
+def make(
+    area: Area, places: Places, water: Path, out: Path, issue: date, model, database: str
+) -> dict | None:
+    """Returns the record of a new Forecast, or nothing if there is one for this day already."""
+    folder = out / "forecasts" / str(issue)
+    if (folder / "record.json").exists():
+        return None
+    if not rain_ahead.file_of(issue, water).exists():
+        raise LookupError(f"there is no forecast rain for {issue}")
+    part = folder.with_suffix(".part")
+    shutil.rmtree(part, ignore_errors=True)
+    grids = _chances(area, places, water, out, issue, model, part)
+    record = {
+        "issue_day": str(issue),
+        "made_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "model": {
+            "name": model.name,
+            "limit": model.limit,
+            "trained_until": model.trained_until,
+        },
+        "last_pass": _text(_last_pass(out, issue)),
+        "rain_until": str(_rain_until(issue, water)),
+        "rain_forecast": _kind(rain_ahead.file_of(issue, water)),
+        "leads": {},
+    }
+    for lead, grid in grids.items():
+        file = part / f"chance-{lead}.tif"
+        raster.write(area, file, grid, NO_CHANCE)
+        likely = (grid != NO_CHANCE) & (grid >= round(100 * model.limit))
+        day = str(issue + timedelta(lead))
+        found = reached(area, likely, places, day, part / f"likely-{lead}", database)
+        record["leads"][str(lead)] = {
+            "day": day,
+            "hectares": float(likely.sum()) / 100,
+            "fingerprint": hashlib.sha256(file.read_bytes()).hexdigest(),
+            **found,
+        }
+    (part / "record.json").write_text(json.dumps(record, indent=1) + "\n")
+    part.rename(folder)  # in one go, so a crash means "not made"
+    return record
+
+
+def records(out: Path) -> list[dict]:
+    """Every saved Forecast, oldest first."""
+    return [json.loads(f.read_text()) for f in sorted((out / "forecasts").glob("*/record.json"))]
+
+
+def _chances(area, places, water, out, issue, model, part) -> dict[int, np.ndarray]:
+    table = part / "rows"
+    cells.everywhere(area, places, water, out, issue).write.parquet(str(table))
+    grids = {n: np.full((area.height, area.width), NO_CHANCE, "uint8") for n in LEADS}
+    found = duckdb.connect().execute(
+        f"""SELECT lead, "row", col, {", ".join(cells.KNOWN)}
+        FROM read_parquet('{table}/*.parquet') WHERE district IS NOT NULL"""
+    )
+    while len(rows := found.fetch_df_chunk(BATCH)):
+        percent = np.round(100 * model.chance(rows)).astype("uint8")
+        for lead, grid in grids.items():
+            its = (rows.lead == lead).to_numpy()
+            grid[rows["row"][its], rows["col"][its]] = percent[its]
+    shutil.rmtree(table)
+    return grids
+
+
+def _last_pass(out: Path, issue: date) -> date | None:
+    first = issue + timedelta(min(LEADS))
+    return cells.targets([first], cells.whole_passes(out))[0].last
+
+
+def _rain_until(issue: date, water: Path) -> date | None:
+    before = (issue - timedelta(n) for n in range(1, rain.LONGEST + 1))
+    return next((d for d in before if any(water.glob(f"{d}.*.parquet"))), None)
+
+
+def _kind(file: Path) -> str:
+    return duckdb.sql(f"SELECT any_value(kind) FROM '{file}'").fetchall()[0][0]
+
+
+def _text(day: date | None) -> str | None:
+    return str(day) if day else None
