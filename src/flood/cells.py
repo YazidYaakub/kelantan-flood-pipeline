@@ -56,6 +56,9 @@ def session() -> SparkSession:
         .config("spark.driver.extraClassPath", beside)
         .config("spark.executor.extraClassPath", beside)
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_PARTITIONS", "32"))
+        # Spark would judge an image by its small compressed file, and then try to hold all of it
+        # in memory. The tables that really are small are marked with F.broadcast.
+        .config("spark.sql.autoBroadcastJoinThreshold", "-1")
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
         .config("spark.ui.enabled", "false")

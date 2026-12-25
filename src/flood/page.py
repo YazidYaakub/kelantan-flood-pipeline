@@ -9,6 +9,7 @@ import numpy as np
 import rasterio
 from rasterio.io import MemoryFile
 
+from flood import river
 from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
@@ -38,11 +39,11 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
             # A pixel holds many Cells. Its strength says how much of it is under water.
             alpha = np.where(wet > 0, 60 + 195 * np.sqrt(wet), 0)
             _picture(folder / f"{p['day']}.webp", FLOOD, alpha)
-            river = _share(cells == PERMANENT_WATER, scale)
+            water = _share(cells == PERMANENT_WATER, scale)
         with rasterio.open(out / "land" / "land_cover.tif") as f:
             on_land = _share(~np.isin(f.read(1, window=window), (0, 80)), scale) > 0.5
         base = np.where((seen > 0.5)[..., None], SEEN, LAND)
-        base = np.where((river > 0.4)[..., None] | ~on_land[..., None], WATER, base)
+        base = np.where((water > 0.4)[..., None] | ~on_land[..., None], WATER, base)
         _picture(folder / "land.webp", base, None)
         box = area.left + col * CELL, area.top - row * CELL
         views[name] = {

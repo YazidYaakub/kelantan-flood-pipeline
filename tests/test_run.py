@@ -1,5 +1,6 @@
 """A whole run on the Planted flood."""
 
+import json
 import os
 from dataclasses import replace
 
@@ -9,7 +10,7 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, checker, dataset, pipeline, results
+from flood import cells, checker, dataset, model, page, pipeline, results, river
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -262,3 +263,40 @@ def test_the_whole_run_passes_the_checker(result, rows):
     pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
     dataset.build(planted.AREA, out, per_class=300)
     assert checker.check(results.build(planted.AREA, out)) == []
+
+
+def test_the_page_shows_the_flood_the_river_and_the_guess(result, rows, monkeypatch, tmp_path):
+    summary, _, _, _ = result
+    out = summary["out"]
+    pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
+    dataset.build(planted.AREA, out, per_class=300)
+    # The planted flood is in 2024 only. Here a part of it stands in for the unseen Monsoon.
+    sample = duckdb.sql(f"SELECT * FROM '{out}/training_dataset.parquet'").df()
+    sample["split"] = np.where(sample.index % 2, "train", "test")
+    duckdb.sql("SELECT * FROM sample").write_parquet(f"{out}/training_dataset.parquet")
+    monkeypatch.setattr(model, "TEST_MONSOON", 2024)
+    model.test(planted.AREA, out)
+    results.build(planted.AREA, out)
+    flow = {"time": ["2024-11-29", "2024-11-30"], "river_discharge": [5120.4, None]}
+    monkeypatch.setattr(river, "_open", lambda url: json.dumps({"daily": flow}))
+
+    page.build(planted.AREA, summary["inputs"].places, out, tmp_path)
+
+    shown = json.loads((tmp_path / "data" / "results.json").read_text())
+    assert shown["peak"] == shown["model"]["guess"]["day"] == "2024-11-29"
+    assert shown["river"] == {"2024-11-29": 5120}
+
+    def picture(name):
+        with rasterio.open(tmp_path / "data" / "north" / f"{name}.webp") as f:
+            return f.read().astype(int)
+
+    def middle(block):  # a picture's pixel is 4 Cells wide
+        return tuple((s.start + s.stop) // 2 // 4 for s in block)
+
+    strength = picture("2024-11-29")[3]
+    assert strength[middle(planted.FLOOD)] > 200
+    assert strength[middle(planted.RIVER)] == 0
+    red, _, blue = picture("land")[:3, *middle(planted.RIVER)]
+    assert blue > red + 20  # drawn as water
+    guess = picture("guess")[3]
+    assert guess[middle(planted.FLOOD)] > guess[middle(planted.TREES)]
