@@ -21,7 +21,7 @@ class Servers:
         self.published = {"final": [], "prelim": []}
         self.refuses = False
         self.saved = []
-        monkeypatch.setattr(rain, "_open", self.open)
+        monkeypatch.setattr(rain, "fetched", self.open)
         monkeypatch.setattr(rain, "_save", self.save)
         monkeypatch.setattr(rain.time, "sleep", lambda seconds: None)
 

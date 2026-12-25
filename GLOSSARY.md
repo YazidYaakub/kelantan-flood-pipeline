@@ -24,7 +24,7 @@
 
 **Training dataset**: a sample of the Cells of every Pass, saying whether each flooded, with what was known 1, 2 and 3 days before.
 
-**Issue day**: the day a Forecast is made. It uses only what was known when that day began, and the rain forecast by then.
+**Issue day**: the day a Forecast is made. It uses only Passes and rain from before that day, and the newest rain forecast there is when it is made.
 
 **Lead**: how many days ahead a Forecast looks: 1, 2 or 3.
 

@@ -164,7 +164,7 @@ Each model was trained on some monsoons and tested on a later one, for every mon
 
 - **What it shows:** the data holds real information about where water will be. The models rank flooded places about twice as well as the better rule.
 - **What it does not show:** that this can be trusted as a warning. On the earlier monsoons the chosen model found about half of the flood, and two thirds of what it marked stayed dry. On 2026 it found 33%, and 68% of what it marked stayed dry.
-- **The models are close to each other.** XGBoost was chosen by a hair, and on 2026 Random Forest did better. The choice was not changed afterwards, because then 2026 would no longer be a fair test.
+- **The models are close to each other.** XGBoost was chosen with a very small lead, and on 2026 Random Forest did better. The choice was not changed afterwards, because then 2026 would no longer be a fair test.
 
 **2026 was scored twice.** The first time, the forecast counted far too many buildings. The cause was the ground under trees and roofs, which was in the training data only when it was flooded. It is now left out, and every model was trained and scored again. The figures here are from the second time.
 
@@ -179,7 +179,7 @@ A forecast needs new rain every day, but a model can only learn when it sees whe
 
 More data does not always make a model better, which is why a new one has to prove it first. Every score and decision is on the web page, bad ones too.
 
-**How the future is kept out:** a row for a pass holds only what was known when a forecast for that day would have been made. The flood history counts earlier monsoons only, and the rain ahead is what was forecast at the time, not what fell. For passes before February 2024 the exact forecast was not archived, so the closest one that was kept stands in, and those rows are marked. That one was made closer to the day, so it is better than what was really known.
+**How the future is kept out:** a row for a pass holds only what was known when a forecast for that day would have been made. The flood history counts earlier monsoons only, and the rain ahead is what was forecast at the time, not what fell. For older passes that is the forecast from the evening before, a little older than the one the daily run gets. Before February 2024 the exact forecast was not archived, so the closest one that was kept stands in, and those rows are marked. That one was made closer to the day, so it is better than what was really known.
 
 ## How it is deployed
 

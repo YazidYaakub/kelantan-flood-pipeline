@@ -18,7 +18,7 @@ class Service:
 
     def __init__(self, monkeypatch, folder):
         self.asked, self.refuses, self.unknown = [], False, set()
-        monkeypatch.setattr(rain, "_open", self.open)
+        monkeypatch.setattr(rain, "fetched", self.open)
         folder.mkdir(exist_ok=True)
         rain.write([(OLD_DAY, 102.0, 6.0, 102.05, 6.05, 1.0)], folder / "2019-01-01.final.parquet")
 

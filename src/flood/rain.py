@@ -57,7 +57,7 @@ def _fetch_kind(kind: str, ending: str, days: list[date], folder: Path) -> None:
     better = list(KINDS.values())[: list(KINDS).index(kind) + 1]
     wanted = [d for d in days if not any(file_of(d, folder, e).exists() for e in better)]
     for year in sorted({d.year for d in wanted}):
-        listed = _open(f"{SOURCE}/{kind}/{year}/").decode()
+        listed = fetched(f"{SOURCE}/{kind}/{year}/").decode()
         files = {f[-14:-4]: f for f in re.findall(r'href="([^"]+\.tif)"', listed)}
         for day in (d for d in wanted if d.year == year):
             if name := files.get(f"{day:%Y.%m.%d}"):
@@ -126,7 +126,7 @@ def _fill(days: list[date], folder: Path) -> None:
         return
     places, nearest = points(found := squares(folder))
     when = f"start_date={min(days)}&end_date={max(days)}"
-    answers = json.loads(_open(f"{BACKUP_SOURCE}?{places}&daily=precipitation_sum&{when}"))
+    answers = json.loads(fetched(f"{BACKUP_SOURCE}?{places}&daily=precipitation_sum&{when}"))
     fell = [
         dict(zip(a["daily"]["time"], a["daily"]["precipitation_sum"], strict=True)) for a in answers
     ]
@@ -150,7 +150,7 @@ def write(rows: list[tuple], file: Path) -> None:
     part.rename(file)
 
 
-def _open(url: str) -> bytes:
+def fetched(url: str) -> bytes:
     def ask() -> bytes:
         with urllib.request.urlopen(url, timeout=90) as response:
             return response.read()

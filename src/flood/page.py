@@ -41,9 +41,6 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
         for p in shown(whole):
             _flood(out / "flood_map" / f"{p['day']}.tif", data / name / f"{p['day']}.webp", view)
     page = {
-        "area": results["area"],
-        "places": results["places"],
-        "too_small": results["too_small"],
         "seconds": results["seconds"],
         "dataset": {k: v for k, v in results["dataset"].items() if k != "made_from"},
         "passes": [_short(p) for p in whole],
@@ -73,7 +70,7 @@ def _flooded(p: dict) -> float:
 
 
 def _short(p: dict) -> dict:
-    names = "day monsoon hectares agreement districts recount images dry_images seconds".split()
+    names = "day monsoon hectares agreement districts images dry_images seconds".split()
     return {name: p[name] for name in names}
 
 
@@ -82,7 +79,7 @@ def _latest_forecast(out: Path, data: Path, views: dict) -> dict | None:
         return None
     record = made[-1]
     _chances(out / "forecasts" / record["issue_day"], data, views, "forecast", record["leads"])
-    return {**record, "saved": len(made)}
+    return record
 
 
 def _record(out: Path, data: Path, views: dict) -> list[dict]:
@@ -103,10 +100,7 @@ def _model(out: Path) -> dict | None:
         return None
     in_use = models.load(out / "model" / "in_use.joblib")
     choice = json.loads((out / "model" / "choice.json").read_text())
-    tested = {
-        name: {k: t[k] for k in ("ranking", "all", "by_rain", "steady")}
-        for name, t in choice["tested"].items()
-    }
+    tested = {name: {k: t[k] for k in ("ranking", "all")} for name, t in choice["tested"].items()}
     return {
         "in_use": in_use.name,
         "trained_until": in_use.trained_until,

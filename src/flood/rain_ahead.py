@@ -87,7 +87,7 @@ def _fetch(issues: list[date], kind: str, folder: Path) -> None:
 
 
 def _ask(url: str) -> list[dict]:
-    found = json.loads(rain._open(f"{url}&timezone=UTC"))
+    found = json.loads(rain.fetched(f"{url}&timezone=UTC"))
     return found if isinstance(found, list) else [found]
 
 
