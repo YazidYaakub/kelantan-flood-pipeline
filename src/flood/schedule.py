@@ -16,7 +16,7 @@ AREA = os.environ.get("FLOOD_AREA", "kota-bharu")
 OUT = steps.OUT / AREA
 monsoons = dg.MultiPartitionsDefinition(
     {
-        "year": dg.StaticPartitionsDefinition(["2024", "2025", "2026"]),
+        "year": dg.StaticPartitionsDefinition([str(year) for year in range(2017, 2027)]),
         "direction": dg.StaticPartitionsDefinition(["north", "south"]),
     }
 )
@@ -50,14 +50,14 @@ def land() -> None:
 
 @dg.asset(group_name="flood", deps=[flood_maps, land])
 def matched_cells() -> dg.MaterializeResult:
-    """Judged Cells with their place and the rain before, on Spark with Sedona."""
-    rows = steps.match_cells(AREA)
-    return dg.MaterializeResult(metadata={"rows": sum(rows.values()), "by pass": rows})
+    """A sample of Cells with what was known before each Pass, on Spark with Sedona."""
+    made = steps.match_cells(AREA)
+    return dg.MaterializeResult(metadata={"passes matched": made, "count": len(made)})
 
 
 @dg.asset(group_name="flood", deps=[matched_cells])
 def results() -> dg.MaterializeResult:
-    """The Training dataset, the simple model and the results file."""
+    """The Training dataset and the results file."""
     steps.finish(AREA)
     made = json.loads((OUT / "training_dataset.json").read_text())
     return dg.MaterializeResult(metadata={"dataset version": made["version"], "rows": made["rows"]})

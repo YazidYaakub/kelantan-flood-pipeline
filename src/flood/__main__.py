@@ -4,8 +4,8 @@ python -m flood places                        save buildings, roads, rivers and 
 python -m flood news AREA YEAR                the Directions with new Passes
 python -m flood map AREA YEAR DIRECTION       Flood maps of one Monsoon from one Direction
 python -m flood land AREA                     height, slope, land cover, distance to rivers
-python -m flood cells AREA                    match judged Cells with their place and rain
-python -m flood finish AREA                   dataset, simple model, results and their check
+python -m flood cells AREA                    match a sample of Cells with what was known before
+python -m flood finish AREA                   dataset, results and their check
 python -m flood page AREA                     pictures and numbers for the web page
 """
 
@@ -15,7 +15,6 @@ import os
 import sys
 import time
 from contextlib import contextmanager
-from datetime import date
 from pathlib import Path
 
 from flood import overture, pipeline
@@ -23,7 +22,6 @@ from flood.area import AREAS
 
 DATA = Path(os.environ.get("FLOOD_DATA", "data"))
 OUT = Path(os.environ.get("FLOOD_OUT", "out"))
-PER_CLASS = 1_000_000  # rows of each kind, in each part of the split
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 
 
@@ -78,28 +76,34 @@ def news(area: str, year: int) -> list[str]:
     return found
 
 
-def match_cells(area: str) -> dict[str, int]:
-    from flood import cells, rain
+def match_cells(area: str) -> list[str]:
+    """Samples the Passes that are new, or whose sources changed."""
+    from flood import cells, history, rain, rain_ahead
     from flood.catalogue import kept_places
 
-    out = OUT / area
-    days = [date.fromisoformat(d) for d, p in pipeline.summaries(out).items() if not p["partial"]]
-    for day in rain.fetch(days, DATA / "rain"):
+    out, folder = OUT / area, DATA / "rain"
+    known = cells.whole_passes(out)
+    issues = sorted({t.issue for t in cells.targets(known, known)})
+    for day in rain.fetch(issues, folder):
         print(f"backup rain for {day}")
+    for day in rain_ahead.fetch(issues, folder):
+        print(f"no forecast rain for {day}")
+    made = []
     with timed(area, "cells"):
-        return cells.build(AREAS[area], kept_places(DATA), DATA / "rain", out)
+        for monsoon in sorted({p["monsoon"] for p in pipeline.summaries(out).values()}):
+            if not (out / "history" / f"{monsoon}.tif").exists():
+                history.before(AREAS[area], out, monsoon)
+            made += cells.match(AREAS[area], kept_places(DATA), folder, out, monsoon)
+            history.count(AREAS[area], out, monsoon)
+    return made
 
 
 def finish(area: str) -> int:
-    from flood import checker, dataset, model, results
+    from flood import checker, dataset, results
 
     out = OUT / area
     with timed(area, "dataset"):
-        made = dataset.build(AREAS[area], out, PER_CLASS)
-    # The model needs both parts of the split. A run of a single year has only one.
-    if len({part["split"] for part in made["by_split"]}) == 2:
-        with timed(area, "model"):
-            model.test(AREAS[area], out)
+        dataset.build(AREAS[area], out)
     results.build(AREAS[area], out)
     return checker.report(out / "results.json")
 

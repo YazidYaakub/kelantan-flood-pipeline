@@ -7,7 +7,7 @@ from pathlib import Path
 
 from flood.season import monsoon_of
 
-VERSION = 1
+VERSION = 2
 CELLS_PER_HECTARE = 100
 
 
@@ -27,7 +27,7 @@ def check(results: dict) -> list[str]:
         problems.append("the matched cells are not those of the whole passes")
     if len({p["made_from"] for p in results["passes"]}) != len(days):
         problems.append("two passes claim to be made from the same images")
-    return problems + _dataset(results) + _model(results)
+    return problems + _dataset(results)
 
 
 def _pass(p: dict, results: dict) -> list[str]:
@@ -53,10 +53,11 @@ def _pass(p: dict, results: dict) -> list[str]:
             f"districts add up to {by_district:.0f} ha flooded, the map says {flooded:.0f}"
         )
     if (cells := results["cells"].get(p["day"])) and not p["partial"]:
-        if cells["flooded"] != round(flooded * CELLS_PER_HECTARE):
-            problems.append("the matched cells and the flood map disagree on what was flooded")
-        if cells["rows"] != round((flooded + p["hectares"]["dry"]) * CELLS_PER_HECTARE):
-            problems.append("some judged cells were lost or repeated when matching")
+        for kind in ("flooded", "dry"):
+            if cells[kind] != round(p["hectares"][kind] * CELLS_PER_HECTARE):
+                problems.append(f"the matched cells and the flood map disagree on what was {kind}")
+        if cells["map"] != p["made_from"]:
+            problems.append("its cells were matched with an older flood map")
     return problems
 
 
@@ -65,28 +66,8 @@ def _dataset(results: dict) -> list[str]:
     current = {p["day"]: p["made_from"] for p in results["passes"] if not p["partial"]}
     if made["made_from"] != current:
         problems.append("the training dataset is older than the flood maps")
-    without = sorted(d for d, c in results["cells"].items() if c["without_rain"] == c["rows"])
-    if not set(without) <= set(made["days_without_rain"]):
-        problems.append("a pass without rainfall is not listed")
-    return problems
-
-
-def _model(results: dict) -> list[str]:
-    rows = {"train": 0, "test": 0}
-    for part in results["dataset"]["by_split"]:
-        rows[part["split"]] += part["rows"]
-    if not all(rows.values()):  # a run of a single Monsoon has nothing to test on
-        return []
-    if not (model := results["model"]):
-        return ["the model is missing"]
-    problems = []
-    if (model["trained_on"], model["tested_on"]) != (rows["train"], rows["test"]):
-        problems.append("the model is older than the training dataset")
-    if model["model"]["auc"] <= 0.5:
-        problems.append("the model is no better than guessing")
-    latest = max(monsoon_of(date.fromisoformat(p["day"])) for p in results["passes"])
-    if monsoon_of(date.fromisoformat(model["guess"]["day"])) != latest:
-        problems.append("the guess is for a pass it learned from")
+    if sum(m["passes"] for m in made["monsoons"].values()) != len(current):
+        problems.append("a pass is missing from the training dataset")
     return problems
 
 

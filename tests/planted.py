@@ -4,6 +4,7 @@
 not worked out by the pipeline.
 """
 
+from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -13,7 +14,7 @@ import rasterio
 from affine import Affine
 from rasterio.warp import transform
 
-from flood import rain
+from flood import rain, rain_ahead
 from flood.area import Area
 from flood.run import Image, Inputs, Places, Reference
 
@@ -215,4 +216,55 @@ def rainfall(folder: Path) -> Path:
         east = (day, border, lat - 0.05, border + 0.05, lat + 0.05, 0)
         ending = rain.BACKUP if day == BACKUP_RAIN_DAY else ".final.parquet"
         rain.write([west, east], rain.file_of(day, folder, ending))
+    return folder
+
+
+HALF = np.s_[20:60, 30:55]
+THREE = {
+    date(2022, 11, 20): FLOOD,
+    date(2022, 11, 26): None,
+    date(2023, 11, 20): HALF,
+    date(2023, 11, 26): None,
+    date(2024, 11, 20): None,
+    date(2024, 11, 26): FLOOD,
+}
+
+
+def three_monsoons(folder: Path) -> Inputs:
+    """The same land over three Monsoons, all seen from the south."""
+    base = inputs(folder)
+
+    def image(day, flood):
+        values = np.full((SIZE, SIZE), GROUND, "float32")
+        values[RIVER] = WATER
+        if flood:
+            values[flood] = WATER
+        files = [
+            write(folder / f"{day}-{n}.tif", v)
+            for n, v in (("vh", values), ("vv", values * VV_IS_STRONGER))
+        ]
+        return Image(f"seen-{day}", day, "south", *files)
+
+    dry = [image(date(y, 9, d), None) for y in (2022, 2023, 2024) for d in (5, 17, 29)]
+    seen = [image(day, flood) for day, flood in THREE.items()]
+    official = base.reference[FLOOD_DAY]
+    return replace(base, images=dry + seen, reference=dict.fromkeys(THREE, official))
+
+
+def known_rain(folder: Path) -> Path:
+    """1 mm a day, 100 mm on 24 November 2024, and far too much on the two days after that."""
+    middle = AREA.left + 600, AREA.top - 600
+    (lon,), (lat,) = transform(AREA.crs, "EPSG:4326", *([v] for v in middle))
+    square = lon - 0.05, lat - 0.05, lon + 0.05, lat + 0.05
+    folder.mkdir(parents=True)
+    for target in THREE:
+        for n in range(0, 40):
+            day = target - timedelta(n)
+            fell = {date(2024, 11, 24): 100, date(2024, 11, 25): 1000, target: 1000}.get(day, 1)
+            rain.write([(day, *square, fell)], rain.file_of(day, folder, ".final.parquet"))
+        for lead in rain_ahead.LEADS:
+            issue = target - timedelta(lead)
+            kind = rain_ahead.SAVED if issue >= rain_ahead.SAVED_SINCE else rain_ahead.STAND_IN
+            rows = [(issue, n, *square, 5.0 * (n + 1), kind) for n in rain_ahead.LEADS]
+            rain_ahead.write(rows, rain_ahead.file_of(issue, folder))
     return folder
