@@ -4,8 +4,13 @@ python -m flood places                        save buildings, roads, rivers and 
 python -m flood news AREA YEAR                the Directions with new Passes
 python -m flood map AREA YEAR DIRECTION       Flood maps of one Monsoon from one Direction
 python -m flood land AREA                     height, slope, land cover, distance to rivers
-python -m flood cells AREA                    match a sample of Cells with what was known before
+python -m flood history AREA                  how often each Cell flooded before each Monsoon
+python -m flood rain AREA                     rain and forecast rain before every Pass
+python -m flood cells AREA [YEAR]             match a sample of Cells with what was known before
 python -m flood finish AREA                   dataset, results and their check
+python -m flood choose AREA                   compare the models on earlier Monsoons, once
+python -m flood learn AREA                    score, compare and train again after new Passes
+python -m flood forecast AREA [DAY]           the Forecast of today, or of another issue day
 python -m flood page AREA                     pictures and numbers for the web page
 """
 
@@ -15,10 +20,12 @@ import os
 import sys
 import time
 from contextlib import contextmanager
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from flood import overture, pipeline
 from flood.area import AREAS
+from flood.season import monsoon_of
 
 DATA = Path(os.environ.get("FLOOD_DATA", "data"))
 OUT = Path(os.environ.get("FLOOD_OUT", "out"))
@@ -76,25 +83,41 @@ def news(area: str, year: int) -> list[str]:
     return found
 
 
-def match_cells(area: str) -> list[str]:
+def count_history(area: str) -> None:
+    """Only Monsoons whose Flood maps are here are counted. The others keep their counts."""
+    from flood import history
+
+    out = OUT / area
+    monsoons = sorted({p["monsoon"] for p in pipeline.summaries(out).values()})
+    for monsoon in monsoons:
+        days = history.days_of(out, monsoon)
+        if all((out / "flood_map" / f"{day}.tif").exists() for day in days):
+            history.count(AREAS[area], out, monsoon)
+        history.before(AREAS[area], out, monsoon)
+
+
+def fetch_rain(area: str, also: list[date] = ()) -> None:
+    """The rain before every issue day, and what was forecast on it."""
+    from flood import cells, rain, rain_ahead
+
+    known = cells.whole_passes(OUT / area)
+    issues = sorted({t.issue for t in cells.targets(known, known)} | set(also))
+    for day in rain.fetch(issues, DATA / "rain"):
+        print(f"no rain from the main source for {day}")
+    for day in rain_ahead.fetch(issues, DATA / "rain"):
+        print(f"no forecast rain for {day}")
+
+
+def match_cells(area: str, year: int | None = None) -> list[str]:
     """Samples the Passes that are new, or whose sources changed."""
-    from flood import cells, history, rain, rain_ahead
+    from flood import cells
     from flood.catalogue import kept_places
 
-    out, folder = OUT / area, DATA / "rain"
-    known = cells.whole_passes(out)
-    issues = sorted({t.issue for t in cells.targets(known, known)})
-    for day in rain.fetch(issues, folder):
-        print(f"backup rain for {day}")
-    for day in rain_ahead.fetch(issues, folder):
-        print(f"no forecast rain for {day}")
-    made = []
+    out, made = OUT / area, []
+    monsoons = {p["monsoon"] for p in pipeline.summaries(out).values()}
     with timed(area, "cells"):
-        for monsoon in sorted({p["monsoon"] for p in pipeline.summaries(out).values()}):
-            if not (out / "history" / f"{monsoon}.tif").exists():
-                history.before(AREAS[area], out, monsoon)
-            made += cells.match(AREAS[area], kept_places(DATA), folder, out, monsoon)
-            history.count(AREAS[area], out, monsoon)
+        for monsoon in [year] if year else sorted(monsoons):
+            made += cells.match(AREAS[area], kept_places(DATA), DATA / "rain", out, monsoon)
     return made
 
 
@@ -106,6 +129,55 @@ def finish(area: str) -> int:
         dataset.build(AREAS[area], out)
     results.build(AREAS[area], out)
     return checker.report(out / "results.json")
+
+
+def choose_model(area: str) -> None:
+    from flood import choose
+
+    out = OUT / area
+    made = choose.choose(out)
+    print(f"chosen: {made['chosen']}")  # written down before the last Monsoon is looked at
+    choose.look_at_the_last(out)
+    choose.put_in_use(out)
+
+
+def learn_from_new(area: str) -> list[str]:
+    """Goes through the Passes since the models were chosen, oldest first."""
+    from flood import cells, learn
+
+    out = OUT / area
+    since = json.loads((out / "model" / "choice.json").read_text())["learned_until"]
+    done = {entry["day"] for entry in learn.log(out)}
+    new = [d for d in cells.whole_passes(out) if str(d) > since and str(d) not in done]
+    for day in new:
+        made = learn.after_pass(out, day)
+        print(f"{day}: {len(made['forecasts'])} forecasts scored, took over: {made['took_over']}")
+    return [str(d) for d in new]
+
+
+def make_forecast(area: str, issue: date | None = None) -> bool:
+    """False if there is no Forecast: made before, outside the Monsoon, or no forecast rain."""
+    from flood import forecast, models
+    from flood.catalogue import kept_places
+    from flood.season import span
+
+    out = OUT / area
+    issue = issue or datetime.now(UTC).date()
+    first, last = span(monsoon_of(issue))
+    if not first <= issue <= last:
+        print(f"{issue} is outside the monsoon")
+        return False
+    fetch_rain(area, [issue])
+    model = models.load(out / "model" / "in_use.joblib")
+    try:
+        with timed(area, "forecast"):
+            made = forecast.make(
+                AREAS[area], kept_places(DATA), DATA / "rain", out, issue, model, DATABASE
+            )
+    except LookupError as e:
+        print(e)
+        return False
+    return made is not None
 
 
 def page(area: str) -> None:
@@ -120,27 +192,36 @@ if __name__ == "__main__":
     parser.formatter_class = argparse.RawDescriptionHelpFormatter
     steps = parser.add_subparsers(dest="step", required=True)
     steps.add_parser("places")
-    step = steps.add_parser("map")
+    for name in ("map", "news", "cells"):
+        step = steps.add_parser(name)
+        step.add_argument("area", choices=AREAS)
+        step.add_argument("year", type=int, nargs="?" if name == "cells" else None)
+        if name == "map":
+            step.add_argument("direction", choices=["north", "south"])
+    step = steps.add_parser("forecast")
     step.add_argument("area", choices=AREAS)
-    step.add_argument("year", type=int)
-    step.add_argument("direction", choices=["north", "south"])
-    step = steps.add_parser("news")
-    step.add_argument("area", choices=AREAS)
-    step.add_argument("year", type=int)
-    for name in ("land", "cells", "finish", "page"):
+    step.add_argument("day", type=date.fromisoformat, nargs="?")
+    for name in ("land", "history", "rain", "finish", "choose", "learn", "page"):
         steps.add_parser(name).add_argument("area", choices=AREAS)
-    args = parser.parse_args()
-    if args.step == "places":
-        places()
-    elif args.step == "page":
-        page(args.area)
-    elif args.step == "land":
-        land(args.area)
-    elif args.step == "map":
-        print("made:", map_monsoon(args.area, args.year, args.direction))
-    elif args.step == "news":
-        print(" ".join(news(args.area, args.year)))
-    elif args.step == "finish":
-        sys.exit(finish(args.area))
+    args = vars(parser.parse_args())
+    step = args.pop("step")
+    if step == "news":
+        print(" ".join(news(**args)))
+    elif step == "finish":
+        sys.exit(finish(**args))
+    elif step == "forecast":
+        print("made" if make_forecast(args["area"], args["day"]) else "not made")
     else:
-        print(json.dumps(match_cells(args.area), indent=2))
+        run = {
+            "places": places,
+            "map": map_monsoon,
+            "land": land,
+            "history": count_history,
+            "rain": fetch_rain,
+            "cells": match_cells,
+            "choose": choose_model,
+            "learn": learn_from_new,
+            "page": page,
+        }[step]
+        if (made := run(**args)) is not None:
+            print("made:", made)

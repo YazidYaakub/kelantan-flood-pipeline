@@ -90,6 +90,8 @@ def put_in_use(out: Path) -> None:
         rule = replace(rule, limit=choice["tested"][rule.name]["limit"])
         models.save(learned, out / "model" / "waiting.joblib")
     models.save(rule or learned, out / "model" / "in_use.joblib")
+    choice["learned_until"] = learned.trained_until
+    (out / "model" / "choice.json").write_text(json.dumps(choice, indent=1) + "\n")
 
 
 def _of(rows: pd.DataFrame, chance: np.ndarray, limit: float, which) -> dict:

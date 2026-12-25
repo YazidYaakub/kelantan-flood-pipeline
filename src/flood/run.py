@@ -217,6 +217,8 @@ def land(area: Area, inputs: Inputs, out: Path) -> None:
         return np.full((area.height, area.width), value, kind)
 
     def save(name: str, values: np.ndarray, nodata=float("nan")) -> None:
+        if values.dtype == "float32":
+            np.round(values, 1, out=values)  # finer than the sources are, and the files halve
         raster.write(area, out / "land" / f"{name}.tif", values, nodata)
 
     height, grids = empty(), {"slope": empty(), "above_surroundings": empty()}
