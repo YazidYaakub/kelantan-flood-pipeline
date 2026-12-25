@@ -22,12 +22,12 @@
 <main>
   <header>
     <h1>Kelantan floods from space</h1>
-    <p class="lede">Radar satellites see through monsoon cloud. This pipeline turns their images into flood maps of Kelantan, Malaysia, and counts the buildings and roads the water reached.</p>
-    <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a> <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
+    <p class="lede">When Kelantan, Malaysia, floods, which buildings and roads does the water reach? Cloud hides the ground during the monsoon, so this pipeline uses satellite radar, which sees through it.</p>
+    <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
+    <dl id="headline"></dl>
     <dl id="about">
-      <div><dt>The question</dt><dd>Which buildings and roads does the water reach when Kelantan floods? Cloud hides the state from ordinary satellite photos in the monsoon, so this uses radar.</dd></div>
-      <div class="de"><dt>Data engineering</dt><dd>Most of the project. It uses eight public sources, maps every full satellite pass, counts what the water reached, and matches each map cell with the ground and the rain: over 200 million rows. It looks for new passes daily and publishes only what a checker accepts.</dd></div>
-      <div class="ml"><dt>Machine learning</dt><dd>What the data is for. The pipeline publishes a labelled training dataset. One simple model learns from two monsoons and is tested on a third, to show that the dataset is useful. It does not forecast floods.</dd></div>
+      <div class="de"><dt>Data engineering</dt><dd>Most of the project. It combines eight public sources, maps every full satellite pass and counts what the water reached. It looks for new passes daily, and publishes only what a checker accepts.</dd></div>
+      <div class="ml"><dt>Machine learning</dt><dd>What the data is for. The pipeline publishes a labelled training dataset, tested with one simple model. It does not forecast floods.</dd></div>
     </dl>
     <p id="live" class="note"></p>
     <p id="error" role="alert" hidden></p>
@@ -79,16 +79,13 @@
 
   <div id="rest" hidden>
     <section>
-      <h2>What this cannot see</h2>
-      <p id="blind"></p>
-      <p>"Reached" means flood water was mapped within 20 metres of a building or road. It is an estimate, and does not mean damaged. Some wet rice fields are still mapped as flood, mostly before the main floods. This is a demo, not a warning service: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
-    </section>
-
-    <section>
       <h2>Compared with the official map</h2>
-      <p>The Copernicus emergency service maps floods from the same images with its own methods. "Found" is how much of its flood this pipeline also mapped, on ground both can judge.</p>
-      <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th></tr></thead><tbody></tbody></table></div>
-      <p id="extra" class="note"></p>
+      <p>The Copernicus emergency service maps floods from the same images with its own methods. <span id="agrees"></span></p>
+      <details>
+        <summary>See every date</summary>
+        <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th></tr></thead><tbody></tbody></table></div>
+        <p id="extra" class="note"></p>
+      </details>
     </section>
 
     <section id="guess">
@@ -106,6 +103,12 @@
       <p id="dataset"></p>
       <div class="scroll" id="model-table"><table id="model"><thead><tr><th>Tested on the 2026 monsoon</th><th class="n">Correct</th><th class="n">AUC</th></tr></thead><tbody></tbody></table></div>
       <p class="note" id="model-note">AUC is the chance that a flooded cell gets a higher score than a dry one. 0.5 is a coin toss.</p>
+    </section>
+
+    <section>
+      <h2>What this cannot see</h2>
+      <p id="blind"></p>
+      <p>"Reached" means flood water was mapped within 20 metres of a building or road. It is an estimate, and does not mean damaged. Some wet rice fields are still mapped as flood, mostly before the main floods. This is a demo, not a warning service: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
     </section>
   </div>
 

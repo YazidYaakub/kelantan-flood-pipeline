@@ -102,6 +102,19 @@ flowchart TB
 
 The checker and publishing are data engineering too. Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
 
+## Why these tools
+
+| Tool | Why it is here |
+|---|---|
+| **Apache Sedona on Spark** | Only for the one heavy step. The state is 151 million cells, and each has to be matched across 26 passes: almost 4 billion combinations before the hidden ground is dropped. Spark splits that into tiles instead of holding it all in memory |
+| **PostGIS** | Counts the buildings and roads near the water. Its spatial index finds the few that matter among all of them, so this needs no cluster |
+| **DuckDB** | Counts them again straight from the files, with no server. If two engines disagree, the results are not published |
+| **Dagster** | Knows the order of the steps and stops before publishing if the checker finds a problem |
+| **GeoParquet and Cloud Optimized GeoTIFF** | Open formats, so anyone can use the results in QGIS, Python or a cloud warehouse without this code |
+| **GitHub Actions** | A new pass comes only every few days, so a free daily job is enough and no server sits idle |
+
+To cover a whole country, the first things to change would be where Spark runs (a cluster, not one machine) and where the results live (cloud storage, not a GitHub release).
+
 ## How flooding is found
 
 A cell of 10 by 10 metres is mapped as flooded when open water would explain what the radar sees: the signal is low in both radar types, and clearly lower than in the dry months of the same year seen from the same direction. Permanent water is left out.

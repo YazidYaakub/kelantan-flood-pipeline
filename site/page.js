@@ -283,16 +283,30 @@ function rest(run, passes) {
   const land = peak.dry + peak.flooded + peak.unknown;
   $("blind").textContent = `Trees and buildings hide the water beneath them. On the day of the largest flood, radar could judge only ${share((peak.dry + peak.flooded) / land)} of Kelantan, which is mostly forest. The rest is called unknown, not dry, so the real flood was larger than this.`;
 
-  const body = $("official").tBodies[0];
-  let none = 0;
+  const body = $("official").tBodies[0], compared = [];
   for (const p of passes) {
     const a = p.agreement, theirs = (a.both ?? 0) + (a.only_reference ?? 0);
-    if (theirs < 100) { none += 1; continue; }
+    if (theirs < 100) continue;
+    compared.push({ day: p.day, found: a.both / theirs });
     const tr = add(body, "tr");
     add(tr, "td", {}, shortDay(p.day));
     for (const v of [whole.format(theirs), share(a.both / theirs), whole.format(a.only_ours)]) add(tr, "td", { class: "n" }, v);
   }
-  $("extra").textContent = `${none} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above. On most dates this pipeline maps more water than Copernicus. Part of that is probably wet rice fields.`;
+  const top = compared.find((c) => c.day === run.peak), found = compared.map((c) => c.found);
+  $("agrees").textContent = `${top ? `On ${longDay(run.peak)}, the largest flood, this pipeline found ${share(top.found)} of the flood on that map. ` : ""}Over the ${compared.length} dates that can be compared, it found from ${share(Math.min(...found))} to ${share(Math.max(...found))}. On most dates it also maps water that Copernicus does not. Part of that is probably wet rice fields.`;
+  $("extra").textContent = `"Found" is how much of the Copernicus flood this pipeline also mapped. ${passes.length - compared.length} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above.`;
+
+  const rows = Object.values(run.cells).reduce((a, c) => a + c.rows, 0), largest = passes.find((p) => p.day === run.peak);
+  for (const [value, label] of [
+    [whole.format(largest.flooded), `hectares under water in the largest flood, ${longDay(run.peak)}`],
+    [whole.format(largest.buildings), "buildings reached that day"],
+    ...(top ? [[share(top.found), "of the official Copernicus flood map that day also found here"]] : []),
+    [`${Math.round(rows / 1e6)} million`, "rows matched with ground and rain"],
+  ]) {
+    const group = add($("headline"), "div");
+    add(group, "dt", {}, label);
+    add(group, "dd", {}, value);
+  }
 
   if (run.model) {
     const { day, auc, cells } = run.model.guess, first = Object.keys(run.views)[0];
@@ -302,7 +316,6 @@ function rest(run, passes) {
     $("guess-says").textContent = `A simple model learned from the 2024 and 2025 monsoons. This is its guess for ${longDay(day)}, the largest flood of the 2026 monsoon so far, which it never saw. Given one flooded and one dry cell from that day, it picks the right one ${share(auc)} of the time, over ${many(cells)} cells. A coin toss gets 50%.`;
   } else $("guess").hidden = true;
 
-  const rows = Object.values(run.cells).reduce((a, c) => a + c.rows, 0);
   const late = run.dataset.days_without_rain, backup = run.dataset.days_with_backup_rain;
   $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).${late.length ? ` It leaves out ${late.map(longDay).join(" and ")}, because the rain figures are not published yet.` : ""}${backup.length ? ` The main rain source is late for ${backup.map(longDay).join(" and ")}, so a backup source fills the missing days, and those rows are marked.` : ""}`;
   if (!run.model) { $("model-table").hidden = $("model-note").hidden = true; return; }
@@ -324,4 +337,4 @@ fetch("data/results.json")
       $("live").textContent = updatedAt ? `${latest} New passes are looked for every day, last on ${longDay(updatedAt.slice(0, 10))}.` : latest;
     });
   })
-  .catch((e) => { $("error").textContent = `The results could not be loaded (${e.message}).`; $("error").hidden = false; });
+  .catch((e) => { $("error").textContent = `The results could not be loaded (${e.message}).`; $("error").hidden = false; $("headline").hidden = true; });
