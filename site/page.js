@@ -64,13 +64,24 @@ function start(run) {
     images.forEach((img, i) => { img.style.opacity = i === at ? part : i === at - 1 && part < 1 ? 1 - part : 0; });
   }
 
+  // The model learns from the earlier Monsoons and is tested on the one its Guess is for.
+  const tested = run.model && passes.find((p) => p.day === run.model.guess.day).monsoon;
+  const use = (p) => (p.monsoon === tested ? "test" : "train");
+  $("flow").classList.toggle("no-model", !run.model);
+
   // When each part of the pass's trip happens, as shares of the time it is shown.
+  // The last word says which passes take that way. Without it, all do.
+  const LEARNING = [
+    ["dataset", "train", .6, .74, "train"],
+    ["dataset", "test", .6, .7, "test"], ["train", "test", .6, .7, "test"], ["test", "checker", .72, .8, "test"],
+  ];
   const FLOW = [
     ["radar", "map", 0, .22], ["facts", "sedona", 0, .4],
     ["map", "postgis", .24, .42], ["map", "duckdb", .24, .42], ["map", "sedona", .24, .4],
     ["sedona", "dataset", .42, .58],
     ["postgis", "checker", .6, .76], ["duckdb", "checker", .6, .76], ["dataset", "checker", .6, .76],
-    ["checker", "page", .78, .92],
+    ...(run.model ? LEARNING : []),
+    ["checker", "page", .82, .94],
   ];
   const lit = { radar: 0, facts: 0 };
   for (const [, to, , end] of FLOW) lit[to] = Math.max(lit[to] ?? 0, end);
@@ -82,30 +93,40 @@ function start(run) {
     const svg = $("arrows"), box = $("flow").getBoundingClientRect();
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
-    arrows = FLOW.map(([from, to, start, end]) => {
+    const narrow = innerWidth <= 820;
+    arrows = FLOW.map(([from, to, start, end, only]) => {
       const a = node(from).getBoundingClientRect(), b = node(to).getBoundingClientRect();
       const mid = (r) => [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
       const [ax, ay] = mid(a), [bx, by] = mid(b);
       let d;
-      if (b.left >= a.right - 1) {
+      if (narrow && only && from === "dataset") { // down between the two columns
+        const gap = node("dataset").offsetLeft - 9, side = to === "train" ? b.right : b.left;
+        d = `M${a.left - box.left} ${ay}H${gap}V${by}H${side - box.left}`;
+      } else if (narrow && from === "test") { // up the outer edge
+        const edge = a.right - box.left;
+        d = `M${edge} ${ay}h7V${by}h-7`;
+      } else if (b.left >= a.right - 1) {
         const x1 = a.right - box.left, x2 = b.left - box.left, bend = (x1 + x2) / 2;
         d = `M${x1} ${ay}C${bend} ${ay} ${bend} ${by} ${x2} ${by}`;
       } else {
         const down = by > ay, y1 = (down ? a.bottom : a.top) - box.top, y2 = (down ? b.top : b.bottom) - box.top;
         d = `M${ax} ${y1}C${ax} ${(y1 + y2) / 2} ${bx} ${(y1 + y2) / 2} ${bx} ${y2}`;
       }
-      const path = add(svg, "path", { d });
-      const dots = [0, 1, 2].map(() => add(svg, "circle", { r: 3.5 }));
-      return { path, dots, start, end, length: path.getTotalLength() };
+      const group = add(svg, "g", only ? { class: "ml" } : {});
+      const path = add(group, "path", { d });
+      const dots = [0, 1, 2].map(() => add(group, "circle", { r: 3.5 }));
+      return { path, dots, start, end, only, length: path.getTotalLength() };
     });
   }
 
   function flow(t) {
-    for (const { path, dots, start, end, length } of arrows) {
-      path.classList.toggle("done", t >= end);
+    const now = use(passes[at]);
+    for (const { path, dots, start, end, only, length } of arrows) {
+      const taken = !only || only === now;
+      path.classList.toggle("done", taken && t >= end);
       dots.forEach((dot, i) => {
         const part = (t - start) / (end - start) - i * .13;
-        dot.style.opacity = part > 0 && part < 1 && t < end ? 1 : 0;
+        dot.style.opacity = taken && part > 0 && part < 1 && t < end ? 1 : 0;
         if (part > 0 && part < 1) {
           const at = path.getPointAtLength(part * length);
           dot.setAttribute("cx", at.x);
@@ -114,6 +135,9 @@ function start(run) {
       });
     }
     for (const [name, when] of Object.entries(lit)) node(name).classList.toggle("on", t >= when);
+    if (!run.model) return;
+    node("train").classList.toggle("on", now === "test" || t >= lit.train); // it has already learned by then
+    node("test").classList.toggle("on", now === "test" && t >= lit.test);
   }
 
   function facts(p) {
@@ -128,6 +152,10 @@ function start(run) {
       dataset: `${many(run.dataset.rows)} rows from all passes`,
       checker: "Passed",
       page: `${longDay(p.day)} is on the map`,
+      ...(run.model && {
+        train: use(p) === "train" ? `Learns from this ${p.monsoon} pass` : `Learned from ${many(run.model.trained_on)} cells`,
+        test: use(p) === "test" ? `${share(run.model.model.accuracy)} correct on cells it never saw` : `Waits for the ${tested} passes`,
+      }),
     };
     for (const [name, text] of Object.entries(says)) node(name).querySelector("span").textContent = text;
   }
@@ -243,7 +271,7 @@ function start(run) {
   let width = innerWidth;
   addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; show(view); wires(); strip(); draw(); } });
   const s = run.seconds;
-  $("timing").textContent = `Times are from the recorded run. The replay shows one pass at a time; the real run matched all ${passes.length} passes together in ${spent(s.cells)}.`;
+  $("timing").textContent = `Times are from the recorded run. The replay shows one pass at a time; the real run matched all ${passes.length} passes together in ${spent(s.cells)}${run.model ? `, then trained and tested the model once in ${spent(s.model)}` : ""}.`;
   if (!calm) Promise.all(images.map((i) => i.decode().catch(() => {}))).then(play);
   rest(run, passes);
 }
