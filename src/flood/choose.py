@@ -74,6 +74,8 @@ def look_at_the_last(out: Path) -> dict:
     for name, tested in choice["tested"].items():
         rule = models.RULES.get(name)
         model = rule or models.train(name, earlier, tested["limit"])
+        if name == choice["learner"]:
+            models.save(model, out / "model" / "look_back.joblib")
         found[name] = _of(unseen, model.chance(unseen), tested["limit"], unseen.lead > 0)
     choice["kept_aside"] = {"monsoon": KEPT_ASIDE, "passes": unseen.day.nunique(), "scores": found}
     file.write_text(json.dumps(choice, indent=1) + "\n")

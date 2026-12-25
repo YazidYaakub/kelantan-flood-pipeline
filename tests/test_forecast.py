@@ -5,6 +5,7 @@
 2024: nothing on 20 November, the whole flood on the 26th.
 """
 
+import json
 import os
 import shutil
 from datetime import date, timedelta
@@ -14,7 +15,21 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, checker, dataset, forecast, history, models, pipeline, rain, rain_ahead
+from flood import (
+    cells,
+    checker,
+    dataset,
+    forecast,
+    history,
+    learn,
+    models,
+    page,
+    pipeline,
+    rain,
+    rain_ahead,
+    results,
+    river,
+)
 from flood.known import KNOWN
 from flood.run import land
 
@@ -170,3 +185,43 @@ def test_without_forecast_rain_there_is_no_forecast(three):
     with pytest.raises(LookupError, match="no forecast rain"):
         make(three, date(2024, 12, 24))
     assert not (three[1] / "forecasts" / "2024-12-24").exists()
+
+
+def test_a_forecast_is_scored_when_the_pass_arrives_and_both_are_shown(
+    three, table, tmp_path, monkeypatch
+):
+    inputs, _, _, _ = three
+    out = shutil.copytree(three[1], tmp_path / "out")
+    shutil.rmtree(out / "forecasts", ignore_errors=True)
+    scores = {"ranking": 0.5, "all": {}, "by_rain": {}, "steady": []}
+    choice = {
+        "chosen": "logistic regression",
+        "learner": "logistic regression",
+        "limit": 0.3,
+        "tested": {"logistic regression": scores},
+        "kept_aside": {},
+    }
+    (out / "model").mkdir()
+    (out / "model" / "choice.json").write_text(json.dumps(choice))
+    models.save(models.LastPass(), out / "model" / "in_use.joblib")
+    issue, day = date(2024, 11, 25), date(2024, 11, 26)
+    make(three, issue, out=out)
+
+    done = learn.after_pass(out, day)
+
+    (one,) = done["forecasts"]
+    # Nothing was wet on the 20th, so the rule expected nothing. Then the whole flood came.
+    assert (one["found"], one["buildings"]) == (0, [0, 2])
+    assert done["waiting"]["trained_until"] == "2024-11-26"
+    results.build(planted.AREA, out)
+    monkeypatch.setattr(river, "flow", lambda monsoons: {})
+    page.build(planted.AREA, inputs.places, out, tmp_path / "site")
+    data = tmp_path / "site" / "data"
+    shown = json.loads((data / "results.json").read_text())
+    assert shown["shown"] == ["2022-11-20", "2023-11-20", "2024-11-20", "2024-11-26"]
+    assert shown["forecast"]["issue_day"] == "2024-11-25"
+    assert shown["record"][0]["forecasts"][0]["picture"]
+    assert {f.name for f in (data / "north").glob("*-1.webp")} == {
+        "forecast-1.webp",
+        "said-2024-11-26-1.webp",
+    }

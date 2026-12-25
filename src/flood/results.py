@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from flood import forecast, learn
 from flood.area import Area
 from flood.overture import RELEASE
 from flood.pipeline import summaries
@@ -22,6 +23,8 @@ def build(area: Area, out: Path) -> dict:
         "too_small": sorted(set(small)),
         "cells": {f.stem: read(f) for f in sorted((out / "matched").glob("*.json"))},
         "dataset": read(out / "training_dataset.json"),
+        "forecasts": forecast.records(out),
+        "learned": learn.log(out),
     }
     (out / "results.json").write_text(json.dumps(results, indent=1) + "\n")
     return results

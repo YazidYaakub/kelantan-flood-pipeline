@@ -7,10 +7,13 @@ python -m flood land AREA                     height, slope, land cover, distanc
 python -m flood history AREA                  how often each Cell flooded before each Monsoon
 python -m flood rain AREA                     rain and forecast rain before every Pass
 python -m flood cells AREA [YEAR]             match a sample of Cells with what was known before
-python -m flood finish AREA                   dataset, results and their check
+python -m flood dataset AREA                  the Training dataset
 python -m flood choose AREA                   compare the models on earlier Monsoons, once
+python -m flood look-back AREA                what the model would have said in 2026
 python -m flood learn AREA                    score, compare and train again after new Passes
 python -m flood forecast AREA [DAY]           the Forecast of today, or of another issue day
+python -m flood finish AREA                   the results and their check
+python -m flood wanted AREA                   which saved Forecasts the daily run needs
 python -m flood page AREA                     pictures and numbers for the web page
 """
 
@@ -20,7 +23,7 @@ import os
 import sys
 import time
 from contextlib import contextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from flood import overture, pipeline
@@ -121,14 +124,25 @@ def match_cells(area: str, year: int | None = None) -> list[str]:
     return made
 
 
-def finish(area: str) -> int:
-    from flood import checker, dataset, results
+def make_dataset(area: str) -> None:
+    from flood import dataset
 
-    out = OUT / area
     with timed(area, "dataset"):
-        dataset.build(AREAS[area], out)
-    results.build(AREAS[area], out)
-    return checker.report(out / "results.json")
+        dataset.build(AREAS[area], OUT / area)
+
+
+def finish(area: str) -> int:
+    from flood import checker, results
+
+    results.build(AREAS[area], OUT / area)
+    return checker.report(OUT / area / "results.json")
+
+
+def wanted(area: str) -> str:
+    """The issue days of the saved Forecasts the daily run needs."""
+    from flood import learn
+
+    return " ".join(learn.wanted(OUT / area, datetime.now(UTC).date()))
 
 
 def choose_model(area: str) -> None:
@@ -153,6 +167,25 @@ def learn_from_new(area: str) -> list[str]:
         made = learn.after_pass(out, day)
         print(f"{day}: {len(made['forecasts'])} forecasts scored, took over: {made['took_over']}")
     return [str(d) for d in new]
+
+
+def look_back(area: str) -> dict:
+    """What the model would have said the day before the largest flood of the Monsoon that was
+    kept aside. It learned only from earlier Monsoons."""
+    from flood import cells, forecast, learn, models
+    from flood.catalogue import kept_places
+    from flood.choose import KEPT_ASIDE
+
+    out = OUT / area
+    made = pipeline.summaries(out)
+    days = [d for d in cells.whole_passes(out) if monsoon_of(d) == KEPT_ASIDE]
+    day = max(days, key=lambda d: made[str(d)]["hectares"]["flooded"])
+    model = models.load(out / "model" / "look_back.joblib")
+    where = AREAS[area], kept_places(DATA), DATA / "rain", out
+    forecast.make(*where, day - timedelta(1), model, DATABASE, into="look_back")
+    (scored,) = (s for s in learn.score_forecasts(out, day, of="look_back") if s["lead"] == 1)
+    (out / "look_back" / "score.json").write_text(json.dumps({"day": str(day), **scored}) + "\n")
+    return scored
 
 
 def make_forecast(area: str, issue: date | None = None) -> bool:
@@ -201,12 +234,25 @@ if __name__ == "__main__":
     step = steps.add_parser("forecast")
     step.add_argument("area", choices=AREAS)
     step.add_argument("day", type=date.fromisoformat, nargs="?")
-    for name in ("land", "history", "rain", "finish", "choose", "learn", "page"):
+    for name in (
+        "land",
+        "history",
+        "rain",
+        "dataset",
+        "finish",
+        "wanted",
+        "choose",
+        "look-back",
+        "learn",
+        "page",
+    ):
         steps.add_parser(name).add_argument("area", choices=AREAS)
     args = vars(parser.parse_args())
     step = args.pop("step")
     if step == "news":
         print(" ".join(news(**args)))
+    elif step == "wanted":
+        print(wanted(**args))
     elif step == "finish":
         sys.exit(finish(**args))
     elif step == "forecast":
@@ -219,7 +265,9 @@ if __name__ == "__main__":
             "history": count_history,
             "rain": fetch_rain,
             "cells": match_cells,
+            "dataset": make_dataset,
             "choose": choose_model,
+            "look-back": look_back,
             "learn": learn_from_new,
             "page": page,
         }[step]

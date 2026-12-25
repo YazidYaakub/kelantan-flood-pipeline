@@ -174,30 +174,70 @@ jobs:
             out/kelantan/matched
 
   finish:
-    name: Dataset, models and check
+    name: Models, forecast and check
     needs: match
     if: ${{ !cancelled() && needs.match.result == 'success' }}
+    permissions:
+      contents: write # to update the releases
+      actions: read # to read an earlier run's files
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MONSOON: "2026"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: places
+          path: data/overture
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rain
+          path: data/rain
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: map-*
+          run-id: ${{ inputs.maps_from || github.run_id }}
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: out/kelantan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ground
+          path: out/kelantan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: samples-*
           merge-multiple: true
           path: out/kelantan
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: passes
-          path: out/kelantan
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: # Sedona's files, so they are not downloaded every time
+          path: data/jars
+          key: jars-${{ hashFiles('src/flood/cells.py') }}
+          restore-keys: jars-
+      - run: make db
       - run: uv sync --locked
-      - run: /usr/bin/time -v uv run python -m flood finish kelantan
+      - run: /usr/bin/time -v uv run python -m flood dataset kelantan
       - run: /usr/bin/time -v uv run python -m flood choose kelantan
+      - run: /usr/bin/time -v uv run python -m flood look-back kelantan
+      - run: /usr/bin/time -v uv run python -m flood forecast kelantan
+      - run: uv run python -m flood finish kelantan
+      - run: uv run python -m flood page kelantan
+      - run: du -sh out/*/* site/data && df -h .
+      - name: Publish
+        if: github.ref == 'refs/heads/main'
+        run: .github/publish.sh out/kelantan full
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: results
           path: |
             out/kelantan/results.json
             out/kelantan/training_dataset.*
             out/kelantan/model
+            out/kelantan/look_back
+            out/kelantan/forecasts
+            site/data

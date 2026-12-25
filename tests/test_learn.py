@@ -1,5 +1,6 @@
 """A new Pass arrives: Forecasts are scored, models compared, and a better one takes over."""
 
+import hashlib
 import json
 from datetime import date
 
@@ -156,12 +157,17 @@ def test_a_saved_forecast_is_scored_when_its_day_comes(out):
         folder / "chance-1.tif", "w", width=2, height=2, count=1, dtype="uint8"
     ) as f:
         f.write(np.array([[90, 10], [80, 90]], "uint8"), 1)
+    fingerprint = hashlib.sha256((folder / "chance-1.tif").read_bytes()).hexdigest()
     record = {
         "issue_day": "2026-11-13",
         "last_pass": "2026-11-08",
         "model": {"name": "old", "limit": 0.5},
         "leads": {
-            "1": {"day": "2026-11-14", "districts": {"A": {"buildings": 5, "road_km": 1.0}}},
+            "1": {
+                "day": "2026-11-14",
+                "districts": {"A": {"buildings": 5, "road_km": 1.0}},
+                "fingerprint": fingerprint,
+            },
             "2": {"day": "2026-11-15", "districts": {}},
         },
     }
@@ -171,6 +177,10 @@ def test_a_saved_forecast_is_scored_when_its_day_comes(out):
     assert (one["found"], one["false_alarms"]) == (0.5, 0.5)
     assert one["same_as_last_pass"]["hit"] == 1  # nothing had changed
     assert one["buildings"] == [5, 7]
+    record["leads"]["1"]["fingerprint"] = "another"
+    (folder / "record.json").write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="not the forecast that was saved"):
+        learn.score_forecasts(out, date(2026, 11, 14))
 
 
 def test_the_choice_never_looks_at_the_monsoon_kept_aside(out, monkeypatch):

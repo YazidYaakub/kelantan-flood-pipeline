@@ -25,10 +25,17 @@ BATCH = 1_000  # of DuckDB's own chunks: about two million rows
 
 
 def make(
-    area: Area, places: Places, water: Path, out: Path, issue: date, model, database: str
+    area: Area,
+    places: Places,
+    water: Path,
+    out: Path,
+    issue: date,
+    model,
+    database: str,
+    into: str = "forecasts",
 ) -> dict | None:
     """Returns the record of a new Forecast, or nothing if there is one for this day already."""
-    folder = out / "forecasts" / str(issue)
+    folder = out / into / str(issue)
     if (folder / "record.json").exists():
         return None
     if not rain_ahead.file_of(issue, water).exists():
@@ -49,6 +56,7 @@ def make(
         "rain_forecast": _kind(rain_ahead.file_of(issue, water)),
         "leads": {},
     }
+    coming = _rain_coming(rain_ahead.file_of(issue, water))
     for lead, grid in grids.items():
         file = part / f"chance-{lead}.tif"
         raster.write(area, file, grid, NO_CHANCE)
@@ -58,6 +66,7 @@ def make(
         record["leads"][str(lead)] = {
             "day": day,
             "hectares": float(likely.sum()) / 100,
+            "rain_mm": coming[lead],
             "fingerprint": hashlib.sha256(file.read_bytes()).hexdigest(),
             **found,
         }
@@ -66,9 +75,9 @@ def make(
     return record
 
 
-def records(out: Path) -> list[dict]:
+def records(out: Path, of: str = "forecasts") -> list[dict]:
     """Every saved Forecast, oldest first."""
-    return [json.loads(f.read_text()) for f in sorted((out / "forecasts").glob("*/record.json"))]
+    return [json.loads(f.read_text()) for f in sorted((out / of).glob("*/record.json"))]
 
 
 def _chances(area, places, water, out, issue, model, part) -> dict[int, np.ndarray]:
@@ -96,6 +105,12 @@ def _last_pass(out: Path, issue: date) -> date | None:
 def _rain_until(issue: date, water: Path) -> date | None:
     before = (issue - timedelta(n) for n in range(1, rain.LONGEST + 1))
     return next((d for d in before if any(water.glob(f"{d}.*.parquet"))), None)
+
+
+def _rain_coming(file: Path) -> dict[int, float]:
+    """Millimetres over the whole state, up to and including the day of each lead."""
+    found = duckdb.sql(f"SELECT lead, avg(mm) FROM '{file}' GROUP BY 1").fetchall()
+    return {lead: round(mm, 1) for lead, mm in found}
 
 
 def _kind(file: Path) -> str:

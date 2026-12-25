@@ -48,19 +48,50 @@ def land() -> None:
     steps.land(AREA)
 
 
-@dg.asset(group_name="flood", deps=[flood_maps, land])
+@dg.asset(group_name="flood", deps=[flood_maps])
+def history() -> None:
+    """How often each Cell flooded before each Monsoon."""
+    steps.count_history(AREA)
+
+
+@dg.asset(group_name="flood", deps=[flood_maps])
+def rain() -> None:
+    """Rain that fell, and rain that was forecast, before every Pass."""
+    steps.fetch_rain(AREA)
+
+
+@dg.asset(group_name="flood", deps=[land, history, rain])
 def matched_cells() -> dg.MaterializeResult:
     """A sample of Cells with what was known before each Pass, on Spark with Sedona."""
-    made = steps.match_cells(AREA)
+    year = os.environ.get("MONSOON")
+    made = steps.match_cells(AREA, int(year) if year else None)
     return dg.MaterializeResult(metadata={"passes matched": made, "count": len(made)})
 
 
 @dg.asset(group_name="flood", deps=[matched_cells])
-def results() -> dg.MaterializeResult:
-    """The Training dataset and the results file."""
-    steps.finish(AREA)
+def training_dataset() -> dg.MaterializeResult:
+    """The samples of every Pass in one file."""
+    steps.make_dataset(AREA)
     made = json.loads((OUT / "training_dataset.json").read_text())
     return dg.MaterializeResult(metadata={"dataset version": made["version"], "rows": made["rows"]})
+
+
+@dg.asset(group_name="flood", deps=[training_dataset])
+def model() -> dg.MaterializeResult:
+    """Scores the saved Forecasts, compares the models and trains again, once for each new Pass."""
+    return dg.MaterializeResult(metadata={"passes learned from": steps.learn_from_new(AREA)})
+
+
+@dg.asset(group_name="flood", deps=[model])
+def todays_forecast() -> dg.MaterializeResult:
+    """How likely each Cell is to be flooded in 1, 2 and 3 days, and what that would reach."""
+    return dg.MaterializeResult(metadata={"made": steps.make_forecast(AREA)})
+
+
+@dg.asset(group_name="flood", deps=[todays_forecast])
+def results() -> None:
+    """Everything that was found, in one file."""
+    steps.finish(AREA)
 
 
 @dg.asset_check(asset=results, blocking=True)
@@ -76,6 +107,18 @@ def web_page() -> None:
 
 
 defs = dg.Definitions(
-    assets=[places, land, flood_maps, matched_cells, results, web_page],
+    assets=[
+        places,
+        land,
+        flood_maps,
+        history,
+        rain,
+        matched_cells,
+        training_dataset,
+        model,
+        todays_forecast,
+        results,
+        web_page,
+    ],
     asset_checks=[may_be_published],
 )

@@ -27,7 +27,8 @@ def check(results: dict) -> list[str]:
         problems.append("the matched cells are not those of the whole passes")
     if len({p["made_from"] for p in results["passes"]}) != len(days):
         problems.append("two passes claim to be made from the same images")
-    return problems + _dataset(results)
+    problems += _dataset(results) + _learned(results["learned"])
+    return problems + check_forecasts(results["forecasts"])
 
 
 def _pass(p: dict, results: dict) -> list[str]:
@@ -75,6 +76,22 @@ def _dataset(results: dict) -> list[str]:
         problems.append("the training dataset is older than the flood maps")
     if sum(m["passes"] for m in made["monsoons"].values()) != len(current):
         problems.append("a pass is missing from the training dataset")
+    return problems
+
+
+def _learned(log: list[dict]) -> list[str]:
+    """No model may be compared on a Pass it learned from, or take over without reason."""
+    problems = []
+    for entry in log:
+        in_use = entry["in_use"]
+        if (
+            entry["compared"]
+            and in_use["trained_until"]
+            and in_use["trained_until"] >= entry["day"]
+        ):
+            problems.append(f"{entry['day']}: the model in use had already seen this pass")
+        if entry["took_over"] and not entry["gain"] > 0:
+            problems.append(f"{entry['day']}: a model took over without being better")
     return problems
 
 

@@ -33,6 +33,16 @@ GOOD = {
         "made_from": {"2024-11-29": "aaa", "2026-11-26": "bbb"},
         "monsoons": {"2024": {"passes": 1}, "2026": {"passes": 1}},
     },
+    "forecasts": [],
+    "learned": [
+        {
+            "day": "2026-11-26",
+            "in_use": {"name": "a model", "trained_until": "2026-11-20"},
+            "compared": {"in_use": 0.4, "waiting": 0.5},
+            "took_over": True,
+            "gain": 0.1,
+        }
+    ],
 }
 
 
@@ -80,6 +90,9 @@ def spoil(path, value):
         (lambda r: r["cells"].pop("2026-11-26"), "not those of the whole passes"),
         (spoil(["dataset", "made_from", "2024-11-29"], "old"), "older than"),
         (spoil(["dataset", "monsoons", "2024", "passes"], 0), "missing from the training dataset"),
+        (spoil(["learned", 0, "in_use", "trained_until"], "2026-11-26"), "already seen this pass"),
+        (spoil(["learned", 0, "gain"], -0.1), "without being better"),
+        (lambda r: r["forecasts"].extend([FORECAST, FORECAST]), "twice"),
     ],
 )
 def test_a_spoiled_file_is_refused(change, says):

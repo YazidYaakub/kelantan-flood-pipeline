@@ -7,8 +7,9 @@ In this order, so that no model is ever scored on a Pass it learned from:
 4. a new waiting model learns from everything, the new Pass included.
 """
 
+import hashlib
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ from flood.run import DRY, FLOODED
 from flood.score import score
 
 NEEDED = 5  # Passes in a comparison
+SHOWN = 8  # scored Passes whose Forecast can be seen beside what radar saw
 ENOUGH = 100  # hectares of flood. A Pass with less says little about a model
 
 
@@ -47,17 +49,18 @@ def after_pass(out: Path, day: date) -> dict:
     return done
 
 
-def score_forecasts(out: Path, day: date) -> list[dict]:
+def score_forecasts(out: Path, day: date, of: str = "forecasts") -> list[dict]:
     """Every saved Forecast for this day against its Flood map, and against the simple rule."""
     with rasterio.open(out / "flood_map" / f"{day}.tif") as f:
         found = f.read(1)
     actual = summaries(out)[str(day)]["districts"].values()
     scored = []
-    for record in forecast.records(out):
+    for record in forecast.records(out, of):
         for lead, its in record["leads"].items():
             if its["day"] != str(day):
                 continue
-            folder = out / "forecasts" / record["issue_day"]
+            folder = out / of / record["issue_day"]
+            _unchanged(folder / f"chance-{lead}.tif", its["fingerprint"])
             with rasterio.open(folder / f"chance-{lead}.tif") as f:
                 chance = f.read(1)
             judged = np.isin(found, (DRY, FLOODED)) & (chance != forecast.NO_CHANCE)
@@ -86,6 +89,18 @@ def score_forecasts(out: Path, day: date) -> list[dict]:
                 }
             )
     return scored
+
+
+def _unchanged(file: Path, fingerprint: str) -> None:
+    if hashlib.sha256(file.read_bytes()).hexdigest() != fingerprint:
+        raise ValueError(f"{file} is not the forecast that was saved")
+
+
+def wanted(out: Path, today: date) -> list[str]:
+    """The issue days of Forecasts still needed as pictures: to be scored soon, or shown."""
+    recent = [str(today - timedelta(n)) for n in range(15)]
+    shown = [s["issue_day"] for entry in log(out)[-SHOWN:] for s in entry["forecasts"]]
+    return sorted({*recent, *shown})
 
 
 def _compare(out: Path, day: date, rows) -> dict:

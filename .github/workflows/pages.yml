@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [Daily check, Full run]
+    workflows: [Daily run, Full run]
     types: [completed]
     branches: [main]
   workflow_dispatch:

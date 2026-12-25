@@ -1,6 +1,6 @@
 # Glossary
 
-**Monsoon**: one flood season, named after the year it starts in. The 2024 and 2025 Monsoons are covered from November to December. The 2026 Monsoon is followed as it happens, from November 2026 to the end of March 2027.
+**Monsoon**: one flood season, from November to the end of March, named after the year it starts in. The Monsoons of 2017 to 2026 are covered.
 
 **Pass**: all radar images of Kelantan taken in one satellite flyover on one date. A Pass belongs to one Direction.
 
@@ -22,16 +22,22 @@
 
 **Reference flood map**: the Copernicus Global Flood Monitoring (GFM) map for the same Pass. It uses the same satellite images, so agreement is a cross-check, not proof.
 
-**Training dataset**: one row per Cell and Pass, saying whether it flooded, with facts about the Cell that were known before the Pass.
+**Training dataset**: a sample of the Cells of every Pass, saying whether each flooded, with what was known 1, 2 and 3 days before.
 
-**Guess**: what the simple model says about a Pass it was never trained on, from the ground and the rain before it. It is shown beside the Flood map to test the Training dataset. It is not a forecast and not a Susceptibility map.
+**Issue day**: the day a Forecast is made. It uses only what was known when that day began, and the rain forecast by then.
 
-**Susceptibility**: how prone a place is to flooding in general, on no particular date. This project does not map it.
+**Lead**: how many days ahead a Forecast looks: 1, 2 or 3.
 
-**Forecast**: whether it will flood in the coming days. This project does not make one.
+**Susceptibility**: how likely a Cell is to flood at some point in a Monsoon, on no particular date.
+
+**Forecast**: for one Issue day and Lead, how likely each Cell is to be flooded on that day. It is saved once and never changed. It is an experiment, not a warning.
+
+**Model in use**: the model today's Forecast is made with.
+
+**Waiting model**: the newest model, trained after the latest Pass. It replaces the Model in use only if it was better over five Passes.
 
 **Replay**: a recorded run played back step by step, with the times and counts it really had.
 
-**Daily check**: the automatic look for new Passes. It publishes only what the checker accepts.
+**Daily run**: the automatic work of each day: look for new Passes, learn from them, and make the Forecast. It publishes only what the checker accepts.
 
 **Planted flood**: a made-up flood with a known answer, used in tests.
