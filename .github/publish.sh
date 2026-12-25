@@ -10,6 +10,7 @@ cp "$out"/{results.json,training_dataset.json,training_dataset.parquet} "$packed
 tar -C "$out" -czf "$packed/flood-maps.tar.gz" flood_map
 tar -C "$out" -czf "$packed/reached.tar.gz" flood_area reached_buildings reached_roads
 tar -C "$out" -czf "$packed/passes.tar.gz" passes too_small seconds
+tar -C data --exclude="*.backup.parquet" -czf "$packed/rain.tar.gz" rain
 tar -C site -czf "$packed/page-data.tar.gz" data
 ls -lh "$packed"
 

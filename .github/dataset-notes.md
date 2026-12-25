@@ -7,7 +7,7 @@ The results shown on the [web page](https://yazidyaakub.github.io/kelantan-flood
 - `overture-kelantan.tar`: the buildings, roads, rivers and districts used. Overture removes old releases, so they are kept here.
 - `results.json`: all the counts.
 
-In the `live` release, these files are replaced whenever a new satellite pass is mapped. Numbered releases never change. `passes.tar.gz` and `page-data.tar.gz` are for the pipeline itself.
+In the `live` release, these files are replaced whenever a new satellite pass is mapped. Numbered releases never change. `passes.tar.gz`, `rain.tar.gz` and `page-data.tar.gz` are for the pipeline itself.
 
 **Read this before training on it.** The labels are flood maps made from radar, not observations on the ground. Radar cannot see under trees and buildings, so those cells are not in the dataset at all, and some wet rice fields are labelled as flooded.
 

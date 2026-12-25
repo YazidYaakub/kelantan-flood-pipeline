@@ -213,6 +213,6 @@ def rainfall(folder: Path) -> Path:
         day = FLOOD_DAY - timedelta(n)
         west = (day, border - 0.05, lat - 0.05, border, lat + 0.05, wet.get(day, 0))
         east = (day, border, lat - 0.05, border + 0.05, lat + 0.05, 0)
-        backup = day == BACKUP_RAIN_DAY
-        rain.write([west, east], rain.file_of(day, folder, backup=backup))
+        ending = rain.BACKUP if day == BACKUP_RAIN_DAY else ".final.parquet"
+        rain.write([west, east], rain.file_of(day, folder, ending))
     return folder
