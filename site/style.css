@@ -144,3 +144,4 @@ th { color: var(--soft); font-weight: 500; }
 }
 @media (prefers-reduced-motion: reduce) { .districts i { transition: none; } }
 @media (max-width: 350px) { .node span { min-height: 5.4em; } }
+.see { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: .2em; }

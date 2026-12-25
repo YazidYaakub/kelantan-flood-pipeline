@@ -156,13 +156,11 @@ def choose_model(area: str) -> None:
 
 
 def learn_from_new(area: str) -> list[str]:
-    """Goes through the Passes since the models were chosen, oldest first."""
-    from flood import cells, learn
+    """Goes through the Passes that were not learned from or scored yet, oldest first."""
+    from flood import learn
 
     out = OUT / area
-    since = json.loads((out / "model" / "choice.json").read_text())["learned_until"]
-    done = {entry["day"] for entry in learn.log(out)}
-    new = [d for d in cells.whole_passes(out) if str(d) > since and str(d) not in done]
+    new = learn.waiting_for(out)
     for day in new:
         made = learn.after_pass(out, day)
         print(f"{day}: {len(made['forecasts'])} forecasts scored, took over: {made['took_over']}")
@@ -192,13 +190,13 @@ def make_forecast(area: str, issue: date | None = None) -> bool:
     """False if there is no Forecast: made before, outside the Monsoon, or no forecast rain."""
     from flood import forecast, models
     from flood.catalogue import kept_places
-    from flood.season import span
+    from flood.rain_ahead import LEADS
+    from flood.season import has_forecast
 
     out = OUT / area
     issue = issue or datetime.now(UTC).date()
-    first, last = span(monsoon_of(issue))
-    if not first <= issue <= last:
-        print(f"{issue} is outside the monsoon")
+    if not has_forecast(issue, max(LEADS)):
+        print(f"{issue} or a day after it is outside the monsoon")
         return False
     fetch_rain(area, [issue])
     model = models.load(out / "model" / "in_use.joblib")

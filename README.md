@@ -166,6 +166,10 @@ Each model was trained on some monsoons and tested on a later one, for every mon
 - **What it does not show:** that this can be trusted as a warning. On the earlier monsoons the chosen model found about half of the flood, and two thirds of what it marked stayed dry. On 2026 it found 33%, and 68% of what it marked stayed dry.
 - **The models are close to each other.** XGBoost was chosen with a very small lead, and on 2026 Random Forest did better. The choice was not changed afterwards, because then 2026 would no longer be a fair test.
 
+**Does the rain forecast flatter the scores?** Before February 2024 nobody kept what was forecast days ahead, so for those passes a forecast made closer to the day stands in. On the passes with the real forecasts, the chosen model scored 0.38 and found 47% of the flood. On the others it scored 0.37 and found 52%.
+
+**Do the stated chances hold?** Mostly, but in the middle they are too high. Of the places given a chance of about 25%, 22% flooded. Of those given about 55%, 44% did, and of those given about 86%, 82%.
+
 **2026 was scored twice.** The first time, the forecast counted far too many buildings. The cause was the ground under trees and roofs, which was in the training data only when it was flooded. It is now left out, and every model was trained and scored again. The figures here are from the second time.
 
 ## When the model is trained again
@@ -177,7 +181,7 @@ A forecast needs new rain every day, but a model can only learn when it sees whe
 | **Every day** | New rain comes in, and the model in use makes a forecast for the next three days. It is saved and never changed |
 | **After each new satellite pass**, about every 6 days | 1. The forecasts that were saved for that day are scored<br>2. The model in use and the waiting model are compared on the new pass, which neither has seen<br>3. The waiting model takes over only if it was better on average over five passes with at least 100 hectares of flood<br>4. A new waiting model is trained on everything, the new pass included |
 
-More data does not always make a model better, which is why a new one has to prove it first. Every score and decision is on the web page, bad ones too.
+More data does not always make a model better, which is why a new one has to prove it first. Every score and decision is on the web page, bad ones too. A pass that arrives late, after a newer one, is scored and learned from but decides nothing.
 
 **How the future is kept out:** a row for a pass holds only what was known when a forecast for that day would have been made. The flood history counts earlier monsoons only, and the rain ahead is what was forecast at the time, not what fell. For older passes that is the forecast from the evening before, a little older than the one the daily run gets. Before February 2024 the exact forecast was not archived, so the closest one that was kept stands in, and those rows are marked. That one was made closer to the day, so it is better than what was really known.
 
@@ -209,6 +213,7 @@ Code changes go through a pull request, and cannot be merged until the [tests](.
 - Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, most of it on the northern plain. Real flooding was larger than what is mapped here, and the forecast says nothing about that hidden ground.
 - The satellite passes every 6 days or so. Floods that came and went in between are missed, and most forecasts can never be checked.
 - Some wet rice fields are mapped as flood, most of all from late December to February. The model learns that too.
+- The count of buildings likely to be reached is often too low, because the forecast leaves out the ground between houses. For 20 December 2026 the model would have said 84, and the flood map shows 609.
 - "Reached" means water within 20 metres. It is an estimate, and does not mean damaged. For older monsoons, the buildings and roads are those of today.
 - The large flood of December 2014 is not included: there were too few radar images then.
 

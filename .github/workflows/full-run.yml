@@ -220,9 +220,13 @@ jobs:
           restore-keys: jars-
       - run: make db
       - run: uv sync --locked
+      - name: The forecasts so far, which must not be lost
+        if: github.ref == 'refs/heads/main'
+        run: .github/restore.sh out/kelantan forecasts
       - run: /usr/bin/time -v uv run python -m flood dataset kelantan
       - run: /usr/bin/time -v uv run python -m flood choose kelantan
       - run: /usr/bin/time -v uv run python -m flood look-back kelantan
+      - run: uv run python -m flood learn kelantan # scores forecasts that still wait for it
       - run: /usr/bin/time -v uv run python -m flood forecast kelantan
       - run: uv run python -m flood finish kelantan
       - run: uv run python -m flood page kelantan

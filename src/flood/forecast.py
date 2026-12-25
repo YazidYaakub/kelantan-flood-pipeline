@@ -89,7 +89,10 @@ def _chances(area, places, water, out, issue, model, part) -> dict[int, np.ndarr
         FROM read_parquet('{table}/*.parquet') WHERE district IS NOT NULL"""
     )
     while len(rows := found.fetch_df_chunk(BATCH)):
-        percent = np.round(100 * model.chance(rows)).astype("uint8")
+        chance = model.chance(rows)
+        if not ((chance >= 0) & (chance <= 1)).all():
+            raise ValueError(f"{model.name} gave something that is not a chance")
+        percent = np.round(100 * chance).astype("uint8")
         for lead, grid in grids.items():
             its = (rows.lead == lead).to_numpy()
             grid[rows["row"][its], rows["col"][its]] = percent[its]

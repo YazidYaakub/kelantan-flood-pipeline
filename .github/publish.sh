@@ -58,4 +58,5 @@ fi
 ls -lh "$packed"
 
 release live "Latest results" "$(cat .github/dataset-notes.md)"
+gh release edit live --notes-file .github/dataset-notes.md > /dev/null
 gh release upload live "$packed"/* --clobber

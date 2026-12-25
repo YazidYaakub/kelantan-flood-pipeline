@@ -147,11 +147,11 @@ function today(run, names, view, drawn) {
     bars($("likely-districts"), names, (d) => its.districts[d].buildings, widest);
   }
   drawn.push(draw);
-  const old = daysSince(made.issue_day), [, month] = made.issue_day.split("-").map(Number);
-  $("made").textContent = `Made on ${longDay(made.issue_day)}, from rain up to the day before and the satellite pass of ${made.last_pass ? longDay(made.last_pass) : "an earlier monsoon"}. "Likely" means a chance of ${percent(made.model.limit)} or more. That limit was set on earlier monsoons, where it gave the best balance of floods found and false alarms.`;
+  const old = daysSince(made.issue_day), ended = made.issue_day.endsWith("-03-28"); // its third day is the last of March
+  $("made").textContent = `Made on ${longDay(made.issue_day)}, from the newest rain forecast, rain that fell up to ${longDay(made.rain_until)} and the satellite pass of ${made.last_pass ? longDay(made.last_pass) : "an earlier monsoon"}. "Likely" means a chance of ${percent(made.model.limit)} or more. That limit was set on earlier monsoons, where it gave the best balance of floods found and false alarms.`;
   if (old > 1) {
     $("stale").hidden = false;
-    $("stale").textContent = month === 3 || month === 4 ? `This is the last forecast of the monsoon. They start again in November.` : `This forecast is ${old} days old. A newer one could not be made.`;
+    $("stale").textContent = ended ? "This was the last forecast of the monsoon, which ends in March." : `This forecast is ${old} days old. A newer one could not be made.`;
   }
 }
 
@@ -166,7 +166,8 @@ function record(run) {
   const body = document.querySelector("#record-table tbody");
   for (const f of scored) {
     const tr = add(body, "tr");
-    add(tr, "td", {}, shortDay(f.day));
+    const cell = add(tr, "td", {}, f.picture ? undefined : shortDay(f.day));
+    if (f.picture) add(cell, "button", { type: "button", class: "see", "aria-label": `Show the maps of ${longDay(f.day)}, made ${plural(f.lead, "day")} before` }, shortDay(f.day)).addEventListener("click", () => { pair(f); $("pair-title").scrollIntoView({ block: "nearest", behavior: calm ? "auto" : "smooth" }); });
     add(tr, "td", {}, f.lead === 1 ? "1 day before" : `${f.lead} days before`);
     const rule = f.same_as_last_pass;
     for (const v of [percent(f.found), percent(f.false_alarms), score2(f.hit), score2(rule && rule.hit), `${whole.format(f.buildings[0])}, ${whole.format(f.buildings[1])}`]) add(tr, "td", { class: "n" }, v);
@@ -175,18 +176,22 @@ function record(run) {
   $("record-says").textContent = scored.length
     ? `Every forecast is saved before the day comes and never changed. ${scored.length === 1 ? "One has" : `${scored.length} have`} been checked by a satellite pass so far. All of them are here, good or bad.`
     : "Every forecast is saved before the day comes and never changed. None has been checked yet: that happens when the next satellite pass arrives.";
+  if (run.missed.length) $("record-says").textContent += ` On ${plural(run.missed.length, "day")} no forecast was made, the last time on ${longDay(run.missed.at(-1))}.`;
 
   const shown = scored.find((f) => f.picture), back = run.look_back, f = shown || back;
   document.querySelector("#record .pair").hidden = $("pair-title").hidden = !f;
   if (!f) return;
   document.querySelectorAll("#record .ground").forEach((i) => { i.src = `data/${first}/land.webp`; });
-  $("said").src = shown ? `data/${first}/said-${f.day}-${f.lead}.webp` : `data/${first}/look-back-1.webp`;
-  $("saw").src = `data/${first}/${f.day}.webp`;
-  $("pair-title").textContent = shown ? `The latest one: ${longDay(f.day)}` : `A look back: ${longDay(f.day)}`;
-  const result = `It found ${percent(f.found)} of the flood, and ${percent(f.false_alarms)} of the ground it marked as likely stayed dry.`;
-  $("pair-says").textContent = shown
-    ? `Made ${f.lead === 1 ? "the day" : `${f.lead} days`} before. ${result}`
-    : `This is not a real forecast. It shows what a model that knew only the monsoons before 2026 would have said the day before the largest flood of 2026 so far. ${result}`;
+  pair(f);
+  function pair(f) {
+    $("said").src = shown ? `data/${first}/said-${f.day}-${f.lead}.webp` : `data/${first}/look-back-1.webp`;
+    $("saw").src = `data/${first}/${f.day}.webp`;
+    $("pair-title").textContent = shown ? `${f === shown ? "The latest one: " : ""}${longDay(f.day)}` : `A look back: ${longDay(f.day)}`;
+    const result = `It found ${percent(f.found)} of the flood, and ${percent(f.false_alarms)} of the ground it marked as likely stayed dry.`;
+    $("pair-says").textContent = shown
+      ? `Made ${f.lead === 1 ? "the day" : `${f.lead} days`} before. ${result}`
+      : `This is not a real forecast. It shows what a model that knew only the monsoons before 2026 would have said the day before the largest flood of 2026 so far. ${result}`;
+  }
 }
 
 function replay(run, passes, all, names, view, drawn) {
@@ -402,9 +407,12 @@ function models(run) {
   $("models-says").textContent = `Random Forest, XGBoost and logistic regression were compared with two simple rules that need no model: "same as the last pass" and "where it flooded before". Each was trained on some monsoons and tested on a later one. ${rules.includes(top[0]) ? "No model did better than the best rule, so the rule is used." : `The best model scored ${score2(top[1].ranking)}, the best rule ${score2(best[1].ranking)}.`}`;
   const luck = top[1].all.share_flooded;
   $("models-note").textContent = `The ranking score says how well the places that flooded are at the top of the list. Pure luck gets ${score2(luck)}, because only ${(luck * 100).toFixed(1)}% of the ground that can be judged was flooded, and 1 is perfect. The choice was made on monsoons before ${m.kept_aside.monsoon}. That one played no part in it. It was scored twice: the first time showed an error in the training data, which was then fixed for every model.`;
+  const its = m.tested[m.chosen], held = its.steady.filter((s) => s.said > 0.1), old = its.by_rain["stand-in"], real = its.by_rain.saved;
+  if (old && real) $("models-rain").textContent = `Is the score real? Before February 2024 nobody kept what was forecast days ahead, so a forecast made closer to the day stands in. That could flatter the model. On the passes with the real forecasts it scored ${score2(real.ranking)} and found ${percent(real.found)} of the flood, on the others ${score2(old.ranking)} and ${percent(old.found)}.`;
+  if (held.length) $("models-steady").textContent = `Do its chances hold? ${held.filter((_, i) => i % 2 === 0 || i === held.length - 1).map((s, i) => `${i ? "Of those given" : "Of the places given a chance of"} about ${percent(s.said)}, ${percent(s.flooded)} flooded`).join(". ")}.`;
   add($("decisions"), "li", {}, `In use now: ${called(m.in_use)}${m.trained_until ? `, trained on passes up to ${longDay(m.trained_until)}` : ""}.`);
   for (const r of run.record.slice(-5).reverse()) {
-    const why = !r.compared ? "too little flood to compare the models on" : r.took_over ? "the new model did better over five passes and took over" : `the models were compared on ${r.passes_compared} of the 5 passes needed, and the one in use stays`;
+    const why = !r.compared ? `the models were not compared, because ${r.why}` : r.took_over ? "the new model did better over five passes and took over" : `the models were compared on ${r.passes_compared} of the 5 passes needed, and the one in use stays`;
     add($("decisions"), "li", {}, `${longDay(r.day)}: ${why}. A new model was trained.`);
   }
 }

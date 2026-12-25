@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -11,8 +12,10 @@ from rasterio.io import MemoryFile
 
 from flood import forecast, learn, models
 from flood.area import CELL, Area
+from flood.rain_ahead import LEADS
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
+from flood.season import has_forecast
 
 CHANCE = (255, 176, 59)
 LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
@@ -48,6 +51,7 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
         "peak": peak["day"],
         "views": outlines,
         "forecast": _latest_forecast(out, data, views),
+        "missed": _missed(out),
         "record": _record(out, data, views),
         "model": _model(out),
         "look_back": _look_back(out, data, views),
@@ -82,6 +86,16 @@ def _latest_forecast(out: Path, data: Path, views: dict) -> dict | None:
     return record
 
 
+def _missed(out: Path) -> list[str]:
+    """Days without a Forecast, between the first and the latest."""
+    made = [r["issue_day"] for r in forecast.records(out)]
+    if not made:
+        return []
+    first, last = (date.fromisoformat(d) for d in (made[0], made[-1]))
+    days = (first + timedelta(n) for n in range((last - first).days))
+    return [str(d) for d in days if str(d) not in made and has_forecast(d, max(LEADS))]
+
+
 def _record(out: Path, data: Path, views: dict) -> list[dict]:
     """What was said before each Pass, and how it turned out."""
     log = learn.log(out)
@@ -100,7 +114,10 @@ def _model(out: Path) -> dict | None:
         return None
     in_use = models.load(out / "model" / "in_use.joblib")
     choice = json.loads((out / "model" / "choice.json").read_text())
-    tested = {name: {k: t[k] for k in ("ranking", "all")} for name, t in choice["tested"].items()}
+    tested = {
+        name: {k: t[k] for k in ("ranking", "all", "by_rain", "steady")}
+        for name, t in choice["tested"].items()
+    }
     return {
         "in_use": in_use.name,
         "trained_until": in_use.trained_until,

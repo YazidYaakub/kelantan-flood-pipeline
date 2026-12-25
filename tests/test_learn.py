@@ -129,8 +129,46 @@ def test_a_new_model_learns_from_the_new_pass_but_is_not_compared_on_it(out):
     assert done["waiting"]["trained_until"] == str(first)
     assert models.load(out / "model" / "waiting.joblib").trained_on == 9  # eight and this one
     put(out, waiting=Told("cheat", GOOD, trained_until=str(second)))
-    with pytest.raises(ValueError, match="already learned"):
-        learn.after_pass(out, second)
+    assert learn.after_pass(out, second)["compared"] is None
+
+
+def test_a_pass_that_arrives_after_a_later_one_is_learned_from_but_not_compared_on(out):
+    put(out, Told("old", BAD), Told("new", GOOD))
+    first, second, third, *_ = passes(out)
+    learn.after_pass(out, second)
+    late = learn.after_pass(out, first)
+    assert (late["compared"], late["why"]) == (None, "a model may have learned from it")
+    assert late["waiting"]["trained_until"] == str(second)  # nothing is unlearned
+    assert learn.after_pass(out, third)["compared"]
+
+
+def test_comparisons_start_again_when_the_models_were_chosen_anew(out):
+    put(out, Told("old", GOOD), Told("new", BAD))
+    first, second, third, *_ = passes(out)
+    learn.after_pass(out, first)
+    learn.after_pass(out, second)
+    file = out / "model" / "choice.json"
+    file.write_text(json.dumps({**json.loads(file.read_text()), "learned_until": str(second)}))
+    assert learn.after_pass(out, third)["passes_compared"] == 1
+
+
+def test_passes_to_learn_from_are_new_or_have_a_forecast_to_score(out):
+    first, second, *others = passes(out)
+    file = out / "model" / "choice.json"
+    file.write_text(json.dumps({**json.loads(file.read_text()), "learned_until": str(second)}))
+    assert learn.waiting_for(out) == others
+    folder = out / "forecasts" / "2026-11-01"
+    folder.mkdir(parents=True)
+    record = {"issue_day": "2026-11-01", "leads": {"1": {"day": str(first)}}}
+    (folder / "record.json").write_text(json.dumps(record))
+    assert learn.waiting_for(out) == [first, *others]
+
+
+def test_the_last_forecast_is_always_needed_for_the_page(out):
+    for day in ("2027-03-27", "2027-03-28"):
+        (out / "forecasts" / day).mkdir(parents=True)
+        (out / "forecasts" / day / "record.json").write_text(json.dumps({"issue_day": day}))
+    assert "2027-03-28" in learn.wanted(out, date(2027, 6, 1))
 
 
 def test_a_pass_is_handled_once(out):
@@ -177,6 +215,9 @@ def test_a_saved_forecast_is_scored_when_its_day_comes(out):
     assert (one["found"], one["false_alarms"]) == (0.5, 0.5)
     assert one["same_as_last_pass"]["hit"] == 1  # nothing had changed
     assert one["buildings"] == [5, 7]
+    (folder / "chance-1.tif").rename(folder / "away.tif")
+    assert learn.score_forecasts(out, date(2026, 11, 14)) == []  # too late, and no crash
+    (folder / "away.tif").rename(folder / "chance-1.tif")
     record["leads"]["1"]["fingerprint"] = "another"
     (folder / "record.json").write_text(json.dumps(record))
     with pytest.raises(ValueError, match="not the forecast that was saved"):

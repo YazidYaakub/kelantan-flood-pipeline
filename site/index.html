@@ -54,7 +54,7 @@
     <h2>How good are the forecasts?</h2>
     <p id="record-says"></p>
     <div class="scroll" id="record-table" hidden><table><thead><tr><th>Day</th><th>Made</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Hit score</th><th class="n">Hit score of the simple rule</th><th class="n">Buildings, forecast and reached</th></tr></thead><tbody></tbody></table></div>
-    <p id="record-note" class="note" hidden>The hit score goes from 0 to 1 and counts both missed floods and false alarms. The simple rule says that everything stays as it was on the last pass. Buildings are those within 20 metres of water.</p>
+    <p id="record-note" class="note" hidden>The hit score goes from 0 to 1 and counts both missed floods and false alarms. The simple rule says that everything stays as it was on the last pass. Buildings are those within 20 metres of water. The forecast leaves out ground under trees and between houses, where radar sometimes does see a flood, so its count is often too low. Choose a day to see its maps.</p>
     <h3 id="pair-title"></h3>
     <p id="pair-says"></p>
     <div class="pair">
@@ -121,6 +121,8 @@
     <p id="models-says"></p>
     <div class="scroll"><table id="tested"><thead><tr><th>Tested on later monsoons</th><th class="n">Ranking score</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Ranking score in 2026</th></tr></thead><tbody></tbody></table></div>
     <p class="note" id="models-note"></p>
+    <p id="models-rain"></p>
+    <p id="models-steady"></p>
     <h3>When is it trained again?</h3>
     <p>After each new satellite pass, about every six days, because only a pass shows where it really flooded. The rain and the forecast are new every day. The new model waits until it was better on average over five passes with real flooding, and only then replaces the one in use. No model is scored on a pass it learned from.</p>
     <ul id="decisions"></ul>
