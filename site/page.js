@@ -309,22 +309,23 @@ function rest(run, passes) {
   }
 
   if (run.model) {
-    const { day, auc, cells } = run.model.guess, first = Object.keys(run.views)[0];
+    const { day } = run.model.guess, first = Object.keys(run.views)[0];
     document.querySelectorAll("#guess .ground").forEach((i) => { i.src = `data/${first}/land.webp`; });
     $("guess-map").src = `data/${first}/guess.webp`;
     $("seen-map").src = `data/${first}/${day}.webp`;
-    $("guess-says").textContent = `A simple model learned from the 2024 and 2025 monsoons. This is its guess for ${longDay(day)}, the largest flood of the 2026 monsoon so far, which it never saw. Given one flooded and one dry cell from that day, it picks the right one ${share(auc)} of the time, over ${many(cells)} cells. A coin toss gets 50%.`;
+    $("guess-says").textContent = `These maps are for ${longDay(day)}, the largest flood of the 2026 monsoon so far. The more the bright areas on the left match the blue on the right, the better the guess.`;
+    const { trained_on, tested_on, model } = run.model;
+    $("model-says").textContent = `It learned from ${many(trained_on)} examples from the 2024 and 2025 monsoons. Then it was tested on ${many(tested_on)} examples from 2026, which it had never seen, half of them flooded and half dry. It was right ${Math.round(model.accuracy * 100)} times out of 100. A coin toss is right 50 times.`;
+    for (const [name, key] of [["Tossing a coin", "guessing"], ["The rule “low ground floods”", "low_ground_rule"], ["The simple model (logistic regression)", "model"]]) {
+      const tr = add($("model").tBodies[0], "tr");
+      add(tr, "td", {}, name);
+      add(tr, "td", { class: "n" }, Math.round(run.model[key].accuracy * 100));
+      add(tr, "td", { class: "n" }, run.model[key].auc.toFixed(2));
+    }
   } else $("guess").hidden = true;
 
   const late = run.dataset.days_without_rain, backup = run.dataset.days_with_backup_rain;
   $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).${late.length ? ` It leaves out ${late.map(longDay).join(" and ")}, because the rain figures are not published yet.` : ""}${backup.length ? ` The main rain source is late for ${backup.map(longDay).join(" and ")}, so a backup source fills the missing days, and those rows are marked.` : ""}`;
-  if (!run.model) { $("model-table").hidden = $("model-note").hidden = true; return; }
-  for (const [name, key] of [["A simple model (logistic regression)", "model"], ["“Low ground floods”, no model", "low_ground_rule"], ["Guessing", "guessing"]]) {
-    const tr = add($("model").tBodies[0], "tr");
-    add(tr, "td", {}, name);
-    add(tr, "td", { class: "n" }, share(run.model[key].accuracy));
-    add(tr, "td", { class: "n" }, run.model[key].auc.toFixed(2));
-  }
 }
 
 fetch("data/results.json")
