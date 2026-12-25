@@ -41,47 +41,66 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 
 ```mermaid
 flowchart TB
-  radar[Sentinel-1 radar images]
-  land[Height, land cover,<br>permanent water]
-  overture[Buildings, roads,<br>rivers, districts]
-  rain[Daily rainfall,<br>with a backup source]
+  radar[Radar images<br>Sentinel-1]
+  ground[Ground<br>height, land cover, water,<br>buildings, roads, rivers]
+  rain[Daily rainfall<br>with a backup source]
 
   subgraph de [Data engineering]
-    maps[Flood map per pass<br>rasterio, Cloud Optimized GeoTIFF]
+    maps[Flood map per pass<br>rasterio, GeoTIFF]
+    cells[Match every cell<br>Apache Sedona on Spark]
     reached[Buildings and roads reached<br>PostGIS, recounted in DuckDB]
-    cells[Each 10 m cell with its place and rain<br>Apache Sedona on Spark]
-    dataset[Training dataset<br>GeoParquet]
-    checker{Checker}
-    live[GitHub release<br>and web page]
+    dataset[(Training dataset<br>GeoParquet)]
   end
 
   subgraph ml [Machine learning]
-    train[Train a simple model<br>on 2024 and 2025, scikit-learn]
-    test[Test it on 2026]
+    train[Train a simple model<br>scikit-learn]
+    test[Test it on 2026<br>scikit-learn]
   end
 
-  radar --> maps
-  land --> maps
-  maps --> reached
-  overture --> reached
-  maps --> cells
-  land --> cells
-  overture --> cells
-  rain --> cells
-  cells --> dataset
-  reached --> checker
-  dataset --> checker
-  dataset -->|2024, 2025| train
-  dataset -->|2026| test
-  train --> test
-  test --> checker
-  checker -->|passes| live
+  checker{Checker}
+  live[GitHub release<br>and web page]
 
-  style de fill:none,stroke:#1f5f8b
-  style ml fill:none,stroke:#b8791a
+  radar e1@--> maps
+  ground e2@--> maps
+  ground e3@--> reached
+  ground e4@--> cells
+  rain e5@--> cells
+  maps e6@--> reached
+  maps e7@--> cells
+  cells e8@--> dataset
+  reached e9@--> checker
+  dataset e10@--> checker
+  dataset e11@-->|2024, 2025| train
+  dataset e12@-->|2026| test
+  train e13@--> test
+  test e14@--> checker
+  checker e15@-->|passes| live
+
+  e1@{ animation: fast }
+  e2@{ animation: fast }
+  e3@{ animation: fast }
+  e4@{ animation: fast }
+  e5@{ animation: fast }
+  e6@{ animation: fast }
+  e7@{ animation: fast }
+  e8@{ animation: fast }
+  e9@{ animation: fast }
+  e10@{ animation: fast }
+  e11@{ animation: fast }
+  e12@{ animation: fast }
+  e13@{ animation: fast }
+  e14@{ animation: fast }
+  e15@{ animation: fast }
+
+  classDef blue stroke:#257de0,stroke-width:2px
+  classDef orange stroke:#d98a1f,stroke-width:2px
+  class maps,cells,reached,dataset,checker,live blue
+  class train,test orange
+  style de fill:none,stroke:#257de0
+  style ml fill:none,stroke:#d98a1f
 ```
 
-Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
+The checker and publishing are data engineering too. Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
 
 ## How flooding is found
 
