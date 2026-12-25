@@ -33,7 +33,7 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 - **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
 - **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 16 dates that can be compared, this ranges from 66% to 94%. On most dates the pipeline also maps water that Copernicus does not.
 - **Scale:** 26 satellite passes over the whole state at 10 metres, matched with height, land cover, rivers and rain into 229 million rows.
-- **A dataset for machine learning:** 3.2 million labelled cells, balanced between flooded and dry. To show it is usable, a simple model trained on 2024 and 2025 was tested on 2026: 75% correct (AUC 0.81), against 53% (AUC 0.63) for the rule "low ground floods". The web page shows its guess for one 2026 date beside what radar saw. It is a test of the dataset, not a forecast.
+- **A dataset for machine learning:** 3.2 million labelled cells, half flooded and half dry. A simple model trained on it is right 75 times out of 100 on a monsoon it had never seen. [What that means](#what-the-machine-learning-result-means).
 
 **[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is a fixed copy that never changes.
 
@@ -130,11 +130,36 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 | Rainfall is published weeks late, and its server is sometimes busy | Keeps the days it has, fills the missing ones from a second source, and marks those rows |
 | Rain on the day of the pass would give the answer away | Counts only rain from before that day |
 
-## How it stays up to date
+## What the machine learning result means
 
-Once a day, a [GitHub Actions job](.github/workflows/daily-check.yml) asks whether the satellite has passed since the last run. If it has, Dagster fetches only the new images, maps them and rebuilds the dataset and the page. If the checker finds a problem, nothing is published and the page keeps its last good results. The satellite covers all of Kelantan about every 6 days, so this is not live monitoring. The 2026 monsoon is followed to the end of March 2027; 2024 and 2025 cover November and December.
+The question for the model: **given a place and the rain before that day, was it under water when the satellite passed?** It sees the height, slope, land cover, distance to a river and recent rain. It does not see the radar image, which holds the answer.
 
-There is no server to pay for: the results live in a [GitHub release](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).
+It learned from 2 million examples from the 2024 and 2025 monsoons. Then it was tested on 1.2 million examples from 2026, half flooded and half dry:
+
+| Who answers | Right answers out of 100 | AUC |
+|---|---|---|
+| Tossing a coin | 50 | 0.50 |
+| The rule "low ground floods" | 53 | 0.63 |
+| **The simple model** | **75** | **0.81** |
+
+- **What it shows:** the dataset holds real information about where water goes, and a model can learn it. That is the purpose of the test.
+- **What it does not show:** that floods can be forecast. The model is wrong one time in four, and it also marks a lot of ground that stayed dry. It must not be used for warnings.
+
+AUC is another way to score it: shown one flooded and one dry cell, how often the model ranks the flooded one higher. 0.81 means 81 times out of 100.
+
+## How it is deployed
+
+Everything runs on GitHub, so there is no server to look after or pay for.
+
+1. **A schedule starts it.** Every day at 09:17 UTC, a [GitHub Actions job](.github/workflows/daily-check.yml) starts a fresh Linux machine, installs the pipeline and asks whether the satellite has passed since the last run. On most days it has not, and the job stops there.
+2. **A new pass is processed.** The job loads the earlier results, starts PostGIS in Docker, and Dagster maps only the new images. Spark then matches the cells, and the dataset and the model test are rebuilt. This takes about 40 minutes.
+3. **The checker decides.** If it finds a problem, nothing is published and the page keeps its last good results.
+4. **The results are stored** as files in a [GitHub release](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live). The next run starts from them, because the machine is deleted after every run.
+5. **The web page is rebuilt** by [another job](.github/workflows/pages.yml), which checks the results once more and puts them on GitHub Pages.
+
+Code changes go through a pull request, and cannot be merged until the [tests](.github/workflows/ci.yml) pass.
+
+The satellite covers all of Kelantan about every 6 days, so this is not live monitoring. The 2026 monsoon is followed to the end of March 2027; 2024 and 2025 cover November and December.
 
 ## How it is checked
 
