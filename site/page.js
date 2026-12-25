@@ -6,6 +6,7 @@ const longDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month:
 const shortDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
 const spent = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
 const many = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole.format(n));
+const NARROW = matchMedia("(max-width: 820px)"); // as in style.css
 const SVG = "http://www.w3.org/2000/svg";
 
 function add(parent, tag, attributes = {}, text) {
@@ -52,7 +53,7 @@ function start(run) {
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
     for (const d of districts) add(svg, "path", { d: d.path });
-    const size = (width / $("map").clientWidth) * (innerWidth < 820 ? 11 : 14);
+    const size = (width / $("map").clientWidth) * (NARROW.matches ? 11 : 14);
     for (const d of districts) {
       if (d.x > 0 && d.x < width && d.y > size && d.y < height - size) add(svg, "text", { x: d.x, y: d.y, "font-size": size }, d.name);
     }
@@ -66,8 +67,9 @@ function start(run) {
 
   // The model learns from the earlier Monsoons and is tested on the one its Guess is for.
   const tested = run.model && passes.find((p) => p.day === run.model.guess.day).monsoon;
-  const use = (p) => (p.monsoon === tested ? "test" : "train");
-  $("flow").classList.toggle("no-model", !run.model);
+  const usedFor = (p) => (p.monsoon === tested ? "test" : "train");
+  document.body.classList.toggle("no-model", !run.model);
+  if (run.model) $("flow").ariaLabel += ` In the machine learning part, a simple model is trained on the earlier monsoons and tested on ${tested}.`;
 
   // When each part of the pass's trip happens, as shares of the time it is shown.
   // The last word says which passes take that way. Without it, all do.
@@ -93,13 +95,13 @@ function start(run) {
     const svg = $("arrows"), box = $("flow").getBoundingClientRect();
     svg.replaceChildren();
     svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
-    const narrow = innerWidth <= 820;
-    arrows = FLOW.map(([from, to, start, end, only]) => {
+    const narrow = NARROW.matches;
+    arrows = FLOW.map(([from, to, start, end, onlyFor]) => {
       const a = node(from).getBoundingClientRect(), b = node(to).getBoundingClientRect();
       const mid = (r) => [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
       const [ax, ay] = mid(a), [bx, by] = mid(b);
       let d;
-      if (narrow && only && from === "dataset") { // down between the two columns
+      if (narrow && onlyFor && from === "dataset") { // down between the two columns
         const gap = node("dataset").offsetLeft - 9, side = to === "train" ? b.right : b.left;
         d = `M${a.left - box.left} ${ay}H${gap}V${by}H${side - box.left}`;
       } else if (narrow && from === "test") { // up the outer edge
@@ -112,17 +114,17 @@ function start(run) {
         const down = by > ay, y1 = (down ? a.bottom : a.top) - box.top, y2 = (down ? b.top : b.bottom) - box.top;
         d = `M${ax} ${y1}C${ax} ${(y1 + y2) / 2} ${bx} ${(y1 + y2) / 2} ${bx} ${y2}`;
       }
-      const group = add(svg, "g", only ? { class: "ml" } : {});
+      const group = add(svg, "g", onlyFor ? { class: "ml" } : {});
       const path = add(group, "path", { d });
       const dots = [0, 1, 2].map(() => add(group, "circle", { r: 3.5 }));
-      return { path, dots, start, end, only, length: path.getTotalLength() };
+      return { path, dots, start, end, onlyFor, length: path.getTotalLength() };
     });
   }
 
   function flow(t) {
-    const now = use(passes[at]);
-    for (const { path, dots, start, end, only, length } of arrows) {
-      const taken = !only || only === now;
+    const current = usedFor(passes[at]);
+    for (const { path, dots, start, end, onlyFor, length } of arrows) {
+      const taken = !onlyFor || onlyFor === current;
       path.classList.toggle("done", taken && t >= end);
       dots.forEach((dot, i) => {
         const part = (t - start) / (end - start) - i * .13;
@@ -136,8 +138,8 @@ function start(run) {
     }
     for (const [name, when] of Object.entries(lit)) node(name).classList.toggle("on", t >= when);
     if (!run.model) return;
-    node("train").classList.toggle("on", now === "test" || t >= lit.train); // it has already learned by then
-    node("test").classList.toggle("on", now === "test" && t >= lit.test);
+    node("train").classList.toggle("on", current === "test" || t >= lit.train); // it has already learned by then
+    node("test").classList.toggle("on", current === "test" && t >= lit.test);
   }
 
   function facts(p) {
@@ -153,8 +155,8 @@ function start(run) {
       checker: "Passed",
       page: `${longDay(p.day)} is on the map`,
       ...(run.model && {
-        train: use(p) === "train" ? `Learns from this ${p.monsoon} pass` : `Learned from ${many(run.model.trained_on)} cells`,
-        test: use(p) === "test" ? `${share(run.model.model.accuracy)} correct on cells it never saw` : `Waits for the ${tested} passes`,
+        train: `${many(run.model.trained_on)} rows from ${years.filter((y) => y !== tested).join(" and ")}`,
+        test: usedFor(p) === "test" ? `${share(run.model.model.accuracy)} correct over all ${tested} passes` : `Waits for the ${tested} passes`,
       }),
     };
     for (const [name, text] of Object.entries(says)) node(name).querySelector("span").textContent = text;

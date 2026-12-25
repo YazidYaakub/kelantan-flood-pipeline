@@ -17,7 +17,7 @@ When Kelantan, Malaysia, floods, which buildings and roads does the water reach?
 
 The project has two parts:
 
-- **Data engineering**, most of the work. It uses eight public sources, turns each satellite pass into a flood map, counts the buildings and roads the water reached, and matches over 200 million map cells with height, land cover, rivers and rain. It runs by itself, and a checker decides what is published.
+- **Data engineering**, most of the work. It uses eight public sources, turns each full satellite pass into a flood map, counts the buildings and roads the water reached, and matches every map cell of every pass with height, land cover, rivers and rain: over 200 million rows. It runs by itself, and a checker decides what is published.
 - **Machine learning**, what the data is for. The pipeline publishes a labelled training dataset. One simple model learns from the 2024 and 2025 monsoons and is tested on 2026, to show that the dataset is useful. It does not forecast floods.
 
 This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
@@ -81,7 +81,7 @@ flowchart TB
   style ml fill:none,stroke:#b8791a
 ```
 
-Dagster runs all of these steps, started by a daily check on GitHub Actions.
+Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
 
 ## How flooding is found
 

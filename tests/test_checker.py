@@ -32,12 +32,30 @@ GOOD = {
     "dataset": {
         "made_from": {"2024-11-29": "aaa", "2026-11-26": "bbb"},
         "days_without_rain": [],
+        "by_split": [
+            {"split": split, "flooded": flooded, "rows": rows}
+            for split, rows in (("train", 500), ("test", 300))
+            for flooded in (False, True)
+        ],
+    },
+    "model": {
+        "trained_on": 1_000,
+        "tested_on": 600,
+        "model": {"accuracy": 0.75, "auc": 0.81},
+        "guess": {"day": "2026-11-26"},
     },
 }
 
 
 def test_a_good_file_passes():
     assert checker.check(GOOD) == []
+
+
+def test_a_dataset_of_one_monsoon_needs_no_model():
+    results = copy.deepcopy(GOOD)
+    results["dataset"]["by_split"] = results["dataset"]["by_split"][:2]
+    results["model"] = None
+    assert checker.check(results) == []
 
 
 def test_a_january_pass_is_compared_with_the_autumn_before():
@@ -78,6 +96,11 @@ def spoil(path, value):
         (lambda r: r["cells"].pop("2026-11-26"), "not those of the whole passes"),
         (spoil(["dataset", "made_from", "2024-11-29"], "old"), "older than"),
         (spoil(["cells", "2026-11-26", "without_rain"], 10_000), "without rainfall"),
+        (spoil(["model"], None), "the model is missing"),
+        (spoil(["model", "trained_on"], 999), "older than the training dataset"),
+        (spoil(["model", "tested_on"], 599), "older than the training dataset"),
+        (spoil(["model", "model", "auc"], 0.5), "no better than guessing"),
+        (spoil(["model", "guess", "day"], "2024-11-29"), "guess is for a pass it learned from"),
     ],
 )
 def test_a_spoiled_file_is_refused(change, says):

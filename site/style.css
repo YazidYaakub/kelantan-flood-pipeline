@@ -122,3 +122,4 @@ th { color: var(--soft); font-weight: 500; }
   .n { padding-left: .5rem; padding-right: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #districts i { transition: none; } }
+@media (max-width: 350px) { .node span { min-height: 5.4em; } }
