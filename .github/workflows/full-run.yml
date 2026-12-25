@@ -7,12 +7,20 @@ on:
     inputs:
       maps_from:
         description: Number of an earlier run whose flood maps to use instead of making new ones
+      monsoons:
+        description: Which Monsoons to map
+        default: "[2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026]"
+      maps_only:
+        description: Stop when the flood maps are made
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: live-results
+  # Only a run on main publishes, so only that one must wait for the daily check.
+  group: ${{ github.ref == 'refs/heads/main' && 'live-results' || github.run_id }}
 
 jobs:
   places:
@@ -42,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        year: [2024, 2025, 2026]
+        year: ${{ fromJSON(inputs.monsoons) }}
         direction: [north, south]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,7 +72,7 @@ jobs:
   finish:
     name: Match cells and check
     needs: [places, map]
-    if: ${{ !cancelled() && needs.places.result == 'success' && (needs.map.result == 'success' || inputs.maps_from) }}
+    if: ${{ !inputs.maps_only && !cancelled() && needs.places.result == 'success' && (needs.map.result == 'success' || inputs.maps_from) }}
     permissions:
       contents: write # to update the live release
       actions: read # to read an earlier run's files
