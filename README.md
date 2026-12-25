@@ -17,16 +17,18 @@ Which roads and buildings did the water reach? This pipeline turns public radar 
 
 Radar is used because it sees through cloud, which covers Kelantan for most of the monsoon. This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
 
-[![Flood maps of northern Kelantan playing date by date through three monsoons. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
+[![Each satellite pass moves through the pipeline, from radar images to flood map, counts, training dataset and checker, and its flood map appears below. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
 
 **[Open the map](https://yazidyaakub.github.io/kelantan-flood-pipeline/)** to pause it, pick a date, or see the whole state. The animation above is a recording of it. The times and counts are from the real run.
 
 ## Results
 
+As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub.github.io/kelantan-flood-pipeline/) always has the latest numbers.
+
 - **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
 - **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 16 dates that can be compared, this ranges from 66% to 94%. On most dates the pipeline also maps water that Copernicus does not.
 - **Scale:** 26 satellite passes over the whole state at 10 metres, matched with height, land cover, rivers and rain into 229 million rows.
-- **A dataset for machine learning:** 2.7 million labelled cells, balanced between flooded and dry. To show it is usable, a simple model trained on 2024 and 2025 was tested on 2026: 73% correct (AUC 0.81), against 56% (AUC 0.65) for the rule "low ground floods".
+- **A dataset for machine learning:** 3.2 million labelled cells, balanced between flooded and dry. To show it is usable, a simple model trained on 2024 and 2025 was tested on 2026: 75% correct (AUC 0.81), against 53% (AUC 0.63) for the rule "low ground floods". The web page shows its guess for one 2026 date beside what radar saw. It is a test of the dataset, not a forecast.
 
 **[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is a fixed copy that never changes.
 
