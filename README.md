@@ -13,7 +13,7 @@
 ![Cloud Optimized GeoTIFF](https://img.shields.io/badge/Cloud%20Optimized%20GeoTIFF-5C6BC0)
 ![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?logo=python&logoColor=white)
 
-When Kelantan, Malaysia, floods, which buildings and roads does the water reach? This pipeline answers that from satellite radar, which sees through the cloud that covers the state for most of the monsoon. It has mapped three monsoons and is still following the third: a daily check maps every new satellite pass.
+When Kelantan, Malaysia, floods, which buildings and roads does the water reach? This geospatial data engineering project answers that with remote sensing: radar images (SAR, synthetic aperture radar) from the Sentinel-1 satellites, which see through the cloud that covers the state for most of the monsoon. It has mapped three monsoons and is still following the third: a daily check maps every new satellite pass.
 
 The project has two parts:
 
