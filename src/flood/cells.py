@@ -14,6 +14,7 @@ from sedona.spark import SedonaContext
 
 from flood.area import CELL, Area
 from flood.pipeline import summaries
+from flood.rain import BACKUP
 from flood.reached import Places
 
 MAVEN = "https://repo1.maven.org/maven2"
@@ -55,6 +56,9 @@ def session() -> SparkSession:
         .config("spark.driver.extraClassPath", beside)
         .config("spark.executor.extraClassPath", beside)
         .config("spark.sql.shuffle.partitions", os.environ.get("SPARK_PARTITIONS", "32"))
+        # Spark would judge an image by its small compressed file, and then try to hold all of it
+        # in memory. The tables that really are small are marked with F.broadcast.
+        .config("spark.sql.autoBroadcastJoinThreshold", "-1")
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
         .config("spark.ui.enabled", "false")
@@ -172,7 +176,10 @@ def square_name():
 def rain_before(spark, rain: Path, passes: DataFrame) -> DataFrame:
     """Rain in the 3 and 30 days before a Pass. The day of the Pass itself never counts."""
     fallen = spark.read.parquet(str(rain)).select(
-        F.col("day").alias("rain_day"), square_name().alias("square"), "mm"
+        F.col("day").alias("rain_day"),
+        square_name().alias("square"),
+        "mm",
+        F.input_file_name().endswith(BACKUP).alias("backup"),
     )
     passes = passes.select(F.to_date("day").alias("day"))
     ago = F.datediff("day", "rain_day")
@@ -183,6 +190,7 @@ def rain_before(spark, rain: Path, passes: DataFrame) -> DataFrame:
             F.sum(F.when(ago <= 3, F.col("mm")).otherwise(0)).cast("float").alias("rain_3_days"),
             F.sum("mm").cast("float").alias("rain_30_days"),
             F.countDistinct("rain_day").alias("days"),
+            F.max("backup").alias("backup_rain"),
         )
         .where("days = 30")  # a gap would look like a dry spell
         .drop("days")

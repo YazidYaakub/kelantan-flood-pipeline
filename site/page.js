@@ -3,7 +3,9 @@ const $ = (id) => document.getElementById(id);
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const share = (v) => `${Math.round(v * 100)}%`;
 const longDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
-const shortDay = (d) => `${Number(d.slice(8))} ${d.slice(5, 7) === "11" ? "Nov" : "Dec"} ${d.slice(0, 4)}`;
+const shortDay = (d) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
+const spent = (s) => (s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`);
+const many = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : whole.format(n));
 const SVG = "http://www.w3.org/2000/svg";
 
 function add(parent, tag, attributes = {}, text) {
@@ -21,14 +23,14 @@ function start(run) {
     return { ...p, list: districts, buildings: sum("buildings"), km: sum("road_km"), flooded: p.hectares.flooded };
   });
   const most = (list, key) => list.reduce((a, b) => (b[key] > a[key] ? b : a));
-  const years = [...new Set(passes.map((p) => p.day.slice(0, 4)))];
-  const peaks = Object.fromEntries(years.map((y) => [y, most(passes.filter((p) => p.day.startsWith(y)), "flooded").day]));
+  const years = [...new Set(passes.map((p) => p.monsoon))];
+  const peaks = Object.fromEntries(years.map((y) => [y, most(passes.filter((p) => p.monsoon === y), "flooded").day]));
   const names = passes[0].list.map((d) => [d.name, Math.max(...passes.map((p) => p.list.find((x) => x.name === d.name).buildings))])
     .sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n]) => n);
   const widest = Math.max(...passes.flatMap((p) => p.list.map((d) => d.buildings)));
   const last = passes.length - 1;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const HOLD = 1.5, FADE = 0.5; // seconds a date is shown, and the part of it spent fading in
+  const HOLD = 3.2, FADE = 0.4; // seconds a pass is shown, and spent fading to its flood map
 
   let view = Object.keys(run.views)[0], images = [], at = calm ? passes.findIndex((p) => p.day === run.peak) : 0;
   let playing = false, clock = 0, drawn = -1, before = 0;
@@ -62,28 +64,111 @@ function start(run) {
     images.forEach((img, i) => { img.style.opacity = i === at ? part : i === at - 1 && part < 1 ? 1 - part : 0; });
   }
 
+  // When each part of the pass's trip happens, as shares of the time it is shown.
+  const FLOW = [
+    ["radar", "map", 0, .22], ["facts", "sedona", 0, .4],
+    ["map", "postgis", .24, .42], ["map", "duckdb", .24, .42], ["map", "sedona", .24, .4],
+    ["sedona", "dataset", .42, .58],
+    ["postgis", "checker", .6, .76], ["duckdb", "checker", .6, .76], ["dataset", "checker", .6, .76],
+    ["checker", "page", .78, .92],
+  ];
+  const lit = { radar: 0, facts: 0 };
+  for (const [, to, , end] of FLOW) lit[to] = Math.max(lit[to] ?? 0, end);
+  const MAPPED = lit.map;
+  const node = (n) => document.querySelector(`.node[data-n="${n}"]`);
+  let arrows = [];
+
+  function wires() {
+    const svg = $("arrows"), box = $("flow").getBoundingClientRect();
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    arrows = FLOW.map(([from, to, start, end]) => {
+      const a = node(from).getBoundingClientRect(), b = node(to).getBoundingClientRect();
+      const mid = (r) => [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
+      const [ax, ay] = mid(a), [bx, by] = mid(b);
+      let d;
+      if (b.left >= a.right - 1) {
+        const x1 = a.right - box.left, x2 = b.left - box.left, bend = (x1 + x2) / 2;
+        d = `M${x1} ${ay}C${bend} ${ay} ${bend} ${by} ${x2} ${by}`;
+      } else {
+        const down = by > ay, y1 = (down ? a.bottom : a.top) - box.top, y2 = (down ? b.top : b.bottom) - box.top;
+        d = `M${ax} ${y1}C${ax} ${(y1 + y2) / 2} ${bx} ${(y1 + y2) / 2} ${bx} ${y2}`;
+      }
+      const path = add(svg, "path", { d });
+      const dots = [0, 1, 2].map(() => add(svg, "circle", { r: 3.5 }));
+      return { path, dots, start, end, length: path.getTotalLength() };
+    });
+  }
+
+  function flow(t) {
+    for (const { path, dots, start, end, length } of arrows) {
+      path.classList.toggle("done", t >= end);
+      dots.forEach((dot, i) => {
+        const part = (t - start) / (end - start) - i * .13;
+        dot.style.opacity = part > 0 && part < 1 && t < end ? 1 : 0;
+        if (part > 0 && part < 1) {
+          const at = path.getPointAtLength(part * length);
+          dot.setAttribute("cx", at.x);
+          dot.setAttribute("cy", at.y);
+        }
+      });
+    }
+    for (const [name, when] of Object.entries(lit)) node(name).classList.toggle("on", t >= when);
+  }
+
+  function facts(p) {
+    const cells = run.cells[p.day];
+    const says = {
+      radar: `${p.images} from this pass, ${p.dry_images} from the dry season`,
+      map: `${whole.format(p.flooded)} ha flooded, in ${spent(p.seconds.map)}`,
+      postgis: `${whole.format(p.buildings)} buildings, ${whole.format(p.km)} km of road`,
+      duckdb: p.recount.buildings === p.buildings ? `${whole.format(p.recount.buildings)} buildings: the same` : `${whole.format(p.recount.buildings)} buildings: different`,
+      facts: "Height, land cover, rivers, 30 days of rain",
+      sedona: `${many(cells.rows)} cells`,
+      dataset: `${many(run.dataset.rows)} rows from all passes`,
+      checker: "Passed",
+      page: `${longDay(p.day)} is on the map`,
+    };
+    for (const [name, text] of Object.entries(says)) node(name).querySelector("span").textContent = text;
+  }
+
   function strip() {
-    const svg = $("strip"), W = svg.clientWidth || $("replay").clientWidth, H = 110, base = H - 40;
+    const svg = $("strip"), W = svg.clientWidth || $("replay").clientWidth, H = 150, base = H - 40;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     svg.style.height = `${H}px`;
     svg.replaceChildren();
     const slot = W / passes.length, top = Math.max(...passes.map((p) => p.flooded));
     passes.forEach((p, i) => {
-      const x = slot * i + 1, w = slot - 2, h = Math.max(2, (p.flooded / top) * (base - 6));
+      const x = slot * i + 1, w = slot - 2, h = Math.max(2, (p.flooded / top) * (base - 42));
       add(svg, "rect", { class: "base", x, y: base, width: w, height: 1 });
       add(svg, "rect", { class: "bar", x, y: base - h, width: w, height: h, rx: Math.min(3, h / 2) });
       if (slot > 52) add(svg, "text", { x: x + w / 2, y: base + 17, "text-anchor": "middle" }, shortDay(p.day).slice(0, -5));
-      if (i === 0 || p.day.slice(0, 4) !== passes[i - 1].day.slice(0, 4)) add(svg, "text", { class: "year", x, y: H - 4 }, p.day.slice(0, 4));
+      if (i === 0 || p.monsoon !== passes[i - 1].monsoon) add(svg, "text", { class: "year", x, y: H - 4 }, p.monsoon === years.at(-1) ? `${p.monsoon} so far` : p.monsoon);
     });
+    riverLine(svg, slot);
     mark();
+  }
+  // The river's flow on every day between the first and last pass of a Monsoon.
+  function riverLine(svg, slot) {
+    const most = Math.max(...Object.values(run.river)), at = (p) => slot * (passes.indexOf(p) + .5);
+    const y = (v) => 34 - (v / most) * 30;
+    for (const m of years) {
+      const own = passes.filter((p) => p.monsoon === m);
+      let d = "";
+      for (let i = 1; i < own.length; i++) {
+        const days = Object.keys(run.river).filter((k) => k >= own[i - 1].day && k <= own[i].day);
+        days.forEach((k, j) => { d += `${d ? "L" : "M"}${(at(own[i - 1]) + (slot * j) / (days.length - 1)).toFixed(1)} ${y(run.river[k]).toFixed(1)}`; });
+      }
+      add(svg, "path", { class: "river", d });
+    }
   }
   const mark = () => $("strip").querySelectorAll(".bar").forEach((b, i) => b.classList.toggle("now", i === at));
 
   function caption(p) {
-    const y = p.day.slice(0, 4), previous = passes[at - 1];
+    const y = p.monsoon, previous = passes[at - 1];
     if (p.day === run.peak) return "The largest flood of the three monsoons.";
     if (p.day === peaks[y]) return `The largest flood of the ${y} monsoon.`;
-    if (!previous || previous.day.slice(0, 4) !== y) return `The ${y} monsoon begins.`;
+    if (!previous || previous.monsoon !== y) return `The ${y} monsoon begins.`;
     const change = p.flooded / Math.max(previous.flooded, 1);
     if (change > 1.25) return "The water is spreading.";
     if (change < 0.8) return "The water is draining away.";
@@ -97,7 +182,7 @@ function start(run) {
       $("day").textContent = longDay(p.day);
       $("says").textContent = caption(p);
       $("counters").replaceChildren();
-      for (const [name, value] of [["Hectares flooded", whole.format(p.flooded)], ["Buildings reached", whole.format(p.buildings)], ["Road reached", `${whole.format(p.km)} km`]]) {
+      for (const [name, value] of [["Hectares flooded", whole.format(p.flooded)], ["Buildings reached", whole.format(p.buildings)], ["Road reached", `${whole.format(p.km)} km`], ["River flow, simulated", run.river[p.day] === undefined ? "Not yet" : `${whole.format(run.river[p.day])} m³/s`]]) {
         const group = add($("counters"), "div");
         add(group, "dt", {}, name);
         add(group, "dd", {}, value);
@@ -109,9 +194,13 @@ function start(run) {
       });
       $("seek").value = at;
       $("seek").setAttribute("aria-valuetext", `${longDay(p.day)}, ${whole.format(p.flooded)} hectares flooded`);
+      facts(p);
       mark();
     }
-    fade(calm ? 1 : Math.min(1, playing ? clock / FADE : 1));
+    const t = playing ? clock / HOLD : 1;
+    fade(calm || !playing ? 1 : Math.min(1, Math.max(0, (clock - MAPPED * HOLD) / FADE)));
+    flow(t);
+    $("replay").classList.toggle("waiting", t < MAPPED); // the numbers belong to a map not made yet
     $("play").textContent = playing ? "Pause" : at === last ? "Play again" : "Play";
   }
 
@@ -119,8 +208,8 @@ function start(run) {
     if (!playing) return;
     clock += Math.min(Math.max(now - before, 0) / 1000, 0.1);
     before = now;
-    const big = passes[at].day === peaks[passes[at].day.slice(0, 4)];
-    if (clock >= (big ? HOLD * 2 : HOLD)) {
+    const big = passes[at].day === peaks[passes[at].monsoon];
+    if (clock >= (big ? HOLD * 1.6 : HOLD)) {
       if (at === last) playing = false;
       else { at += 1; clock = 0; }
     }
@@ -148,10 +237,13 @@ function start(run) {
 
   $("replay").hidden = false;
   show(view);
+  wires();
   strip();
   draw();
   let width = innerWidth;
-  addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; show(view); strip(); } });
+  addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; show(view); wires(); strip(); draw(); } });
+  const s = run.seconds;
+  $("timing").textContent = `Times are from the recorded run. The replay shows one pass at a time; the real run matched all ${passes.length} passes together in ${spent(s.cells)}.`;
   if (!calm) Promise.all(images.map((i) => i.decode().catch(() => {}))).then(play);
   rest(run, passes);
 }
@@ -172,9 +264,17 @@ function rest(run, passes) {
   }
   $("extra").textContent = `${none} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above. On most dates this pipeline maps more water than Copernicus. Part of that is probably wet rice fields.`;
 
+  if (run.model) {
+    const { day, auc, cells } = run.model.guess, first = Object.keys(run.views)[0];
+    document.querySelectorAll("#guess .ground").forEach((i) => { i.src = `data/${first}/land.webp`; });
+    $("guess-map").src = `data/${first}/guess.webp`;
+    $("seen-map").src = `data/${first}/${day}.webp`;
+    $("guess-says").textContent = `A simple model learned from the 2024 and 2025 monsoons. This is its guess for ${longDay(day)}, the largest flood of the 2026 monsoon so far, which it never saw. Given one flooded and one dry cell from that day, it picks the right one ${share(auc)} of the time, over ${many(cells)} cells. A coin toss gets 50%.`;
+  } else $("guess").hidden = true;
+
   const rows = Object.values(run.cells).reduce((a, c) => a + c.rows, 0);
-  const late = run.dataset.days_without_rain;
-  $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).${late.length ? ` It leaves out ${late.map(longDay).join(" and ")}, because the rain figures are not published yet.` : ""}`;
+  const late = run.dataset.days_without_rain, backup = run.dataset.days_with_backup_rain;
+  $("dataset").textContent = `Every 10-metre cell that radar could judge was matched, for every date, with its height, slope, land cover, distance to a river and the rain before that day: ${whole.format(rows)} rows. A balanced sample of ${whole.format(run.dataset.rows)} is published as a training dataset (version ${run.dataset.version}).${late.length ? ` It leaves out ${late.map(longDay).join(" and ")}, because the rain figures are not published yet.` : ""}${backup.length ? ` The main rain source is late for ${backup.map(longDay).join(" and ")}, so a backup source fills the missing days, and those rows are marked.` : ""}`;
   if (!run.model) { $("model-table").hidden = $("model-note").hidden = true; return; }
   for (const [name, key] of [["A simple model (logistic regression)", "model"], ["“Low ground floods”, no model", "low_ground_rule"], ["Guessing", "guessing"]]) {
     const tr = add($("model").tBodies[0], "tr");
@@ -186,5 +286,12 @@ function rest(run, passes) {
 
 fetch("data/results.json")
   .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`status ${r.status}`))))
-  .then((run) => { start(run); $("rest").hidden = false; })
+  .then((run) => {
+    start(run);
+    $("rest").hidden = false;
+    return fetch("data/checked.json").then((r) => (r.ok ? r.json() : {})).then(({ updatedAt }) => {
+      const latest = `The latest satellite pass is from ${longDay(run.passes.at(-1).day)}.`;
+      $("live").textContent = updatedAt ? `${latest} New passes are looked for every day, last on ${longDay(updatedAt.slice(0, 10))}.` : latest;
+    });
+  })
   .catch((e) => { $("error").textContent = `The results could not be loaded (${e.message}).`; $("error").hidden = false; });

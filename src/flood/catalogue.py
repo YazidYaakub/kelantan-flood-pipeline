@@ -22,13 +22,13 @@ from flood import raster
 from flood.area import CELL, Area
 from flood.overture import RELEASE
 from flood.reached import Places
-from flood.run import DRY_SEASON, WHOLE, Image, Inputs, Reference
+from flood.run import WHOLE, Image, Inputs, Reference
+from flood.season import DRY_SEASON, span
 
 API = "https://planetarycomputer.microsoft.com/api"
 MICROSOFT = f"{API}/stac/v1"
 COPERNICUS = "https://stac.eodc.eu/api/v1"  # the Global Flood Monitoring maps
 DIRECTIONS = {"ascending": "north", "descending": "south"}
-MONSOON = (11, 12)
 RADAR = "sentinel-1-rtc"
 
 
@@ -78,26 +78,40 @@ def ground(area: Area, folder: Path) -> Inputs:
     )
 
 
-def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs, list[str]]:
-    """Everything needed to map one Monsoon from one Direction.
+def listed(area: Area, year: int, direction: str, places: Places) -> tuple[list[Image], list[str]]:
+    """The images there are of one Monsoon from one Direction, by address. Nothing is fetched.
 
     Also returns the days of Passes that cover too little of the Area to be used.
     """
-    inputs, store = ground(area, folder), Store(area, folder)
-    items, too_small = radar(area, year, direction, inputs.places)
 
     def image(item: dict) -> Image:
-        facts = item["properties"]
-        product = item["assets"]["vh"]["href"].split("/")[-3]
-        files = [
-            store.keep(f"{item['assets'][kind]['href']}?{token(RADAR)}", f"{product}-{kind}.tif")
-            for kind in ("vh", "vv")
-        ]
-        day = date.fromisoformat(facts["datetime"][:10])
+        facts, assets = item["properties"], item["assets"]
         # Older entries do not say when they were processed. The product name still tells two
         # corrections of the same image apart.
-        version = f"{facts.get('s1:processing_datetime', '')} {product}"
-        return Image(item["id"], day, direction, *files, version)
+        version = f"{facts.get('s1:processing_datetime', '')} {_product(assets['vh']['href'])}"
+        day = date.fromisoformat(facts["datetime"][:10])
+        return Image(
+            item["id"], day, direction, assets["vh"]["href"], assets["vv"]["href"], version
+        )
+
+    items, too_small = radar(area, year, direction, places)
+    return [image(i) for i in items], too_small
+
+
+def _product(address: str) -> str:
+    return address.split("/")[-3]
+
+
+def monsoon(area: Area, images: list[Image], days: list[date], folder: Path) -> Inputs:
+    """Fetches everything needed to map these Passes."""
+    inputs, store = ground(area, folder), Store(area, folder)
+
+    def fetched(image: Image) -> Image:
+        files = {
+            kind: store.keep(f"{address}?{token(RADAR)}", f"{_product(address)}-{kind}.tif")
+            for kind, address in (("vh", image.vh), ("vv", image.vv))
+        }
+        return replace(image, **files)
 
     def reference(day: date) -> Reference:
         maps = [i["assets"] for i in search(area, "GFM", whole_day(day), COPERNICUS)]
@@ -109,16 +123,17 @@ def monsoon(area: Area, year: int, direction: str, folder: Path) -> tuple[Inputs
         )
 
     with ThreadPoolExecutor(6) as pool:
-        images = list(pool.map(image, items))
-        days = sorted({i.day for i in images if i.day.month in MONSOON})
+        needed = [i for i in images if i.day in days or i.day.month in DRY_SEASON]
+        needed = list(pool.map(fetched, needed))
         references = dict(zip(days, pool.map(reference, days), strict=True))
-    return replace(inputs, images=images, reference=references), too_small
+    return replace(inputs, images=needed, reference=references)
 
 
 def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[dict], list[str]]:
     """The images of Passes that cover the Area, and the days of those that do not."""
     land = land_shape(area, places)
-    when = f"{year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{year}-{MONSOON[-1]}-31T23:59:59Z"
+    first, last = span(year)
+    when = f"{year}-{DRY_SEASON[0]:02d}-01T00:00:00Z/{last}T23:59:59Z"
     by_pass = defaultdict(list)
     for item in search(area, RADAR, when):
         facts = item["properties"]
@@ -129,7 +144,7 @@ def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[d
         seen = unary_union([shape(i["geometry"]) for i in items]).intersection(land)
         if seen.area / land.area >= WHOLE:
             used += items
-        elif int(day[5:7]) in MONSOON:
+        elif day >= str(first):
             too_small.append(day)
     return used, too_small
 
@@ -164,7 +179,11 @@ def whole_day(day: date) -> str:
 
 
 def search(area: Area, collection: str, when: str | None = None, api: str = MICROSOFT) -> list:
-    query = {"collections": [collection], "bbox": box(area), "limit": 250}
+    query = {
+        "collections": [collection],
+        "bbox": box(area),
+        "limit": 1_000 if api == MICROSOFT else 250,
+    }
     if when:
         query["datetime"] = when
     request = urllib.request.Request(

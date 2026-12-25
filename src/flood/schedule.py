@@ -69,6 +69,13 @@ def may_be_published() -> dg.AssetCheckResult:
     return dg.AssetCheckResult(passed=not problems, metadata={"problems": problems})
 
 
+@dg.asset(group_name="flood", deps=[results])
+def web_page() -> None:
+    """The pictures and numbers the web page shows. Made only if the results passed."""
+    steps.page(AREA)
+
+
 defs = dg.Definitions(
-    assets=[places, land, flood_maps, matched_cells, results], asset_checks=[may_be_published]
+    assets=[places, land, flood_maps, matched_cells, results, web_page],
+    asset_checks=[may_be_published],
 )

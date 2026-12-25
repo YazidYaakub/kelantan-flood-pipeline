@@ -1,5 +1,6 @@
 """A whole run on the Planted flood."""
 
+import json
 import os
 from dataclasses import replace
 
@@ -9,7 +10,7 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, checker, dataset, pipeline, results
+from flood import cells, checker, dataset, model, page, pipeline, results, river
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -20,7 +21,7 @@ def result(tmp_path_factory):
     folder = tmp_path_factory.mktemp("planted")
     out = folder / "out"
     inputs = planted.inputs(folder / "in")
-    assert len(pipeline.refresh(planted.AREA, inputs, out, DATABASE)) == 3
+    assert len(pipeline.refresh(planted.AREA, inputs, out, DATABASE)) == 4
     summary = pipeline.summaries(out)["2024-11-29"]
     with rasterio.open(out / "flood_map" / "2024-11-29.tif") as f:
         summary["out"], summary["inputs"] = out, inputs
@@ -162,12 +163,53 @@ def test_rain_is_only_what_fell_before_the_pass(rows):
     assert (east.rain_3_days, east.rain_30_days) == (0, 0)
 
 
+def test_rows_say_when_rain_came_from_the_backup_source(rows):
+    _, table = rows
+    assert table.backup_rain.all()
+
+
+def test_the_dataset_says_which_passes_used_backup_rain(result, rows):
+    summary, _, _, _ = result
+    made = dataset.build(planted.AREA, summary["out"], per_class=300)
+    assert made["days_with_backup_rain"] == ["2024-11-29"]
+
+
 def test_a_partial_pass_is_marked_and_gives_no_rows(result, rows):
     summary, _, _, _ = result
     passes = pipeline.summaries(summary["out"])
     assert [day for day, p in passes.items() if p["partial"]] == ["2024-12-04"]
     counts, _ = rows
-    assert list(counts) == ["2024-11-29", "2024-12-05"]
+    assert list(counts) == ["2024-11-29", "2024-12-05", "2025-01-10"]
+
+
+def test_a_january_pass_belongs_to_the_monsoon_of_the_year_before(result):
+    summary, _, _, _ = result
+    november, january = (
+        pipeline.summaries(summary["out"])[day] for day in ("2024-11-29", "2025-01-10")
+    )
+    assert january["monsoon"] == november["monsoon"] == 2024
+    assert january["dry_days"] == november["dry_days"]
+    assert january["hectares"] == november["hectares"]
+
+
+def test_a_summary_says_what_it_took_to_make(result):
+    summary, _, _, _ = result
+    assert (summary["images"], summary["dry_images"]) == (1, 4)
+    assert summary["seconds"]["map"] > 0 and summary["seconds"]["reached"] > 0
+
+
+def test_only_new_or_corrected_passes_need_their_images(result):
+    summary, _, _, _ = result
+    images, out = summary["inputs"].images, summary["out"]
+    assert pipeline.outdated(images, out) == []
+    renewed = [replace(i, version="new") if i.name == "dry-north-1" else i for i in images]
+    assert [str(day) for day in pipeline.outdated(renewed, out)] == ["2024-12-04"]
+    assert [str(day) for day in pipeline.outdated(images, out / "empty")] == [
+        "2024-11-29",
+        "2024-12-04",
+        "2024-12-05",
+        "2025-01-10",
+    ]
 
 
 def test_loading_the_same_images_again_changes_nothing(result):
@@ -221,3 +263,40 @@ def test_the_whole_run_passes_the_checker(result, rows):
     pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
     dataset.build(planted.AREA, out, per_class=300)
     assert checker.check(results.build(planted.AREA, out)) == []
+
+
+def test_the_page_shows_the_flood_the_river_and_the_guess(result, rows, monkeypatch, tmp_path):
+    summary, _, _, _ = result
+    out = summary["out"]
+    pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
+    dataset.build(planted.AREA, out, per_class=300)
+    # The planted flood is in 2024 only. Here a part of it stands in for the unseen Monsoon.
+    sample = duckdb.sql(f"SELECT * FROM '{out}/training_dataset.parquet'").df()
+    sample["split"] = np.where(sample.index % 2, "train", "test")
+    duckdb.sql("SELECT * FROM sample").write_parquet(f"{out}/training_dataset.parquet")
+    monkeypatch.setattr(model, "TEST_MONSOON", 2024)
+    model.test(planted.AREA, out)
+    results.build(planted.AREA, out)
+    flow = {"time": ["2024-11-29", "2024-11-30"], "river_discharge": [5120.4, None]}
+    monkeypatch.setattr(river, "_open", lambda url: json.dumps({"daily": flow}))
+
+    page.build(planted.AREA, summary["inputs"].places, out, tmp_path)
+
+    shown = json.loads((tmp_path / "data" / "results.json").read_text())
+    assert shown["peak"] == shown["model"]["guess"]["day"] == "2024-11-29"
+    assert shown["river"] == {"2024-11-29": 5120}
+
+    def picture(name):
+        with rasterio.open(tmp_path / "data" / "north" / f"{name}.webp") as f:
+            return f.read().astype(int)
+
+    def middle(block):  # a picture's pixel is 4 Cells wide
+        return tuple((s.start + s.stop) // 2 // 4 for s in block)
+
+    strength = picture("2024-11-29")[3]
+    assert strength[middle(planted.FLOOD)] > 200
+    assert strength[middle(planted.RIVER)] == 0
+    red, _, blue = picture("land")[:3, *middle(planted.RIVER)]
+    assert blue > red + 20  # drawn as water
+    guess = picture("guess")[3]
+    assert guess[middle(planted.FLOOD)] > guess[middle(planted.TREES)]

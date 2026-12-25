@@ -1,0 +1,72 @@
+name: Daily check
+
+# Looks for new satellite passes once a day. When there are any, Dagster maps them, matches
+# them and rebuilds the results. They are published only if the checker accepts them.
+on:
+  schedule:
+    - cron: "17 9 * * *" # images are usually ready within a day of the pass
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-results
+  cancel-in-progress: false
+
+env:
+  MONSOON: "2026" # November 2026 to March 2027
+  FLOOD_AREA: kelantan
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    name: Look for new passes and map them
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: write # to update the live release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: What was mapped before
+        run: |
+          mkdir -p saved out/kelantan data/overture
+          gh release download live --dir saved --pattern passes.tar.gz
+          gh release download dataset-v1 --dir saved --pattern overture-kelantan.tar
+          tar -C out/kelantan -xzf saved/passes.tar.gz
+          tar -C data/overture -xf saved/overture-kelantan.tar
+      - name: Look for new passes
+        id: look
+        run: |
+          directions=$(uv run python -m flood news kelantan "$MONSOON")
+          echo "directions=$directions" >> "$GITHUB_OUTPUT"
+          echo "New passes from: ${directions:-nowhere}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Fetch the earlier flood maps
+        if: steps.look.outputs.directions
+        run: |
+          gh release download live --dir saved --pattern flood-maps.tar.gz --pattern reached.tar.gz
+          for file in flood-maps reached; do tar -C out/kelantan -xzf "saved/$file.tar.gz"; done
+          rm -r saved
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          make db
+      - name: Map the new passes
+        if: steps.look.outputs.directions
+        env:
+          DIRECTIONS: ${{ steps.look.outputs.directions }}
+        run: |
+          for direction in $DIRECTIONS; do
+            uv run dagster asset materialize -m flood.schedule --select flood_maps --partition "$direction|$MONSOON"
+            rm -rf data/kelantan # radar images, no longer needed
+          done
+      - name: Match, count and check
+        if: steps.look.outputs.directions
+        env:
+          SPARK_MEMORY: 12g
+          SPARK_PARTITIONS: "200"
+        run: uv run dagster asset materialize -m flood.schedule --select "land,matched_cells,results,web_page"
+      - name: Publish
+        if: steps.look.outputs.directions
+        run: .github/publish.sh out/kelantan

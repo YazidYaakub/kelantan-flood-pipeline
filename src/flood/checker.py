@@ -2,7 +2,10 @@
 
 import json
 import sys
+from datetime import date
 from pathlib import Path
+
+from flood.season import monsoon_of
 
 VERSION = 1
 CELLS_PER_HECTARE = 100
@@ -29,7 +32,7 @@ def check(results: dict) -> list[str]:
 
 def _pass(p: dict, results: dict) -> list[str]:
     problems = []
-    year = p["day"][:4]
+    year = str(monsoon_of(date.fromisoformat(p["day"])))
     if not p["dry_days"] or any(d[:4] != year or d >= p["day"] for d in p["dry_days"]):
         problems.append("its dry image is not from before the same monsoon")
     if p["partial"] != (p["covered"] < 0.95):

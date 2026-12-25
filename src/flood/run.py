@@ -1,5 +1,6 @@
 """Makes the Flood map of one Pass by comparing it with the Dry image."""
 
+import time
 import warnings
 from collections import Counter
 from dataclasses import dataclass
@@ -16,6 +17,7 @@ from shapely import wkb
 from flood import raster
 from flood.area import CELL, Area
 from flood.reached import Places, reached
+from flood.season import DRY_SEASON, monsoon_of
 
 DRY, FLOODED, PERMANENT_WATER, UNKNOWN = 0, 1, 2, 255
 
@@ -23,7 +25,6 @@ DRY, FLOODED, PERMANENT_WATER, UNKNOWN = 0, 1, 2, 255
 # the first one showed wet fields mapped as flood; its limit is a textbook value, not a fitted one.
 LOW_SIGNAL = {"vh": -20, "vv": -15}  # dB: open water looks dark in both, wet fields only in VH
 CLEAR_DROP = -3  # dB: half the usual strength
-DRY_SEASON = (8, 9, 10)  # months, just before the Monsoon
 SMOOTHING = 5  # Cells
 ALWAYS_WATER = 75  # percent of the time it was water, 1984 to 2020
 EVEN_OUT = 9  # Cells
@@ -63,20 +64,21 @@ class Inputs:
     places: Places
 
 
-def images_for(inputs: Inputs, day: date) -> tuple[list[Image], list[Image]]:
-    """A Pass's own images, and those of its Dry image: same Direction, same year."""
-    after = [i for i in inputs.images if i.day == day]
+def images_for(images: list[Image], day: date) -> tuple[list[Image], list[Image]]:
+    """A Pass's own images, and those of its Dry image: same Direction, same Monsoon."""
+    after = [i for i in images if i.day == day]
     direction = after[0].direction
     dry = [
         i
-        for i in inputs.images
-        if i.direction == direction and i.day.year == day.year and i.day.month in DRY_SEASON
+        for i in images
+        if i.direction == direction and i.day.year == monsoon_of(day) and i.day.month in DRY_SEASON
     ]
     return after, dry
 
 
 def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict:
-    after, dry = images_for(inputs, day)
+    began = time.monotonic()
+    after, dry = images_for(inputs.images, day)
     inside = covered_by(area, inputs.places.districts)  # the rest is sea or a neighbour's land
     result = np.full(inside.shape, UNKNOWN, "uint8")
     seen = 0
@@ -95,9 +97,14 @@ def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict
     cells["unknown"] = int(inside.sum()) - sum(cells.values())
     either = agreed["both"] + agreed["only_ours"] + agreed["only_reference"]
     covered = seen / int(inside.sum())
+    mapped = time.monotonic()
+    places = reached(area, result == FLOODED, inputs.places, str(day), out, database)
     return {
         "day": str(day),
+        "monsoon": monsoon_of(day),
         "direction": after[0].direction,
+        "images": len(after),
+        "dry_images": len(dry),
         "dry_days": sorted({str(i.day) for i in dry}),
         "covered": covered,
         "partial": covered < WHOLE,
@@ -106,7 +113,11 @@ def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict
             **{name: hectares(n) for name, n in agreed.items()},
             "overlap": agreed["both"] / either if either else None,
         },
-        **reached(area, result == FLOODED, inputs.places, str(day), out, database),
+        **places,
+        "seconds": {
+            "map": round(mapped - began, 1),
+            "reached": round(time.monotonic() - mapped, 1),
+        },
     }
 
 

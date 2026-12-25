@@ -24,6 +24,7 @@ def build(area: Area, out: Path) -> dict:
         "area": area.name,
         "places": RELEASE,
         "passes": list(passes.values()),
+        "seconds": {f.stem: read(f) for f in sorted((out / "seconds").glob("*.json"))},
         "too_small": sorted(set(small)),
         "cells": {
             day: {"rows": n, "flooded": wet, "without_rain": dry} for day, n, wet, dry in counted

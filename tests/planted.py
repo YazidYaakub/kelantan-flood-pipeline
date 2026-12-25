@@ -27,6 +27,7 @@ FIELD_DARK = 0.007  # about -21 dB
 # What the Reference flood map says: the same flood, 5 Cells further east, partly not judged.
 REFERENCE_FLOOD = np.s_[20:60, 35:85]
 REFERENCE_EXCLUDED = np.s_[20:30, 0:120]
+JANUARY_DAY = date(2025, 1, 10)  # the same Monsoon, in the next calendar year
 GROUND, WATER = 0.040, 0.0025  # radar strength: about -14 dB and -26 dB
 VV_IS_STRONGER = 4  # times, so ground is -8 dB and water -20 dB
 OTHER_SIDE = 0.0125  # the same ground from the other Direction: -19 dB
@@ -116,6 +117,7 @@ def inputs(folder: Path) -> Inputs:
     partial[:, 40:] = -32768
     images.append(image("partial", PARTIAL_DAY, "north", partial))
     images.append(image("after", AFTER_DAY, "south", ground(GROUND, FIELD_DARK)))
+    images.append(image("january", JANUARY_DAY, "south", flood, flood_vv))
 
     height = np.zeros((SIZE, SIZE), "float32")
     height[HILL] = np.arange(1, 21) * 5.0  # climbs 5 m every 10 m: about 27 degrees
@@ -134,7 +136,7 @@ def inputs(folder: Path) -> Inputs:
     )
     return Inputs(
         places=places(folder),
-        reference=dict.fromkeys((FLOOD_DAY, PARTIAL_DAY, AFTER_DAY), official),
+        reference=dict.fromkeys((FLOOD_DAY, PARTIAL_DAY, AFTER_DAY, JANUARY_DAY), official),
         images=images,
         # Height comes in tiles that do not say which Cells they cover, as the real ones do.
         height=[
@@ -194,6 +196,7 @@ def places(folder: Path) -> Places:
     )
 
 
+BACKUP_RAIN_DAY = date(2024, 11, 27)  # the main source has not published it yet
 RAIN_BORDER = 50  # column: it rains to the west of it only
 
 
@@ -210,5 +213,6 @@ def rainfall(folder: Path) -> Path:
         day = FLOOD_DAY - timedelta(n)
         west = (day, border - 0.05, lat - 0.05, border, lat + 0.05, wet.get(day, 0))
         east = (day, border, lat - 0.05, border + 0.05, lat + 0.05, 0)
-        rain.write([west, east], folder / f"{day}.parquet")
+        backup = day == BACKUP_RAIN_DAY
+        rain.write([west, east], rain.file_of(day, folder, backup=backup))
     return folder
