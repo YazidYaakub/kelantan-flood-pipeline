@@ -17,6 +17,8 @@ from datetime import date, timedelta
 from functools import partial
 from pathlib import Path
 
+import numpy as np
+import rasterio
 from pyspark.sql import DataFrame, Observation, SparkSession, Window
 from pyspark.sql import functions as F
 from sedona.spark import SedonaContext
@@ -29,6 +31,7 @@ from flood.rain import BACKUP, LONGEST, patiently
 from flood.rain import squares as rain_squares
 from flood.rain_ahead import LEADS
 from flood.reached import Places
+from flood.run import DRY, FLOODED, HIDDEN
 from flood.season import monsoon_of
 
 MAVEN = "https://repo1.maven.org/maven2"
@@ -40,6 +43,9 @@ JAR_FOLDER = Path(os.environ.get("JAR_FOLDER", "data/jars"))
 TILE = 256
 PER_KIND = 5_000  # Cells kept of each Pass, flooded and dry
 HASHES = 2**63
+# Under trees and roofs radar can sometimes see a flood, but it can never tell that there is none.
+# A model would learn that this ground is always flooded, so nothing is learned or said about it.
+IN_THE_OPEN = f"land_cover NOT IN {HIDDEN}"
 
 
 @dataclass(frozen=True)
@@ -114,7 +120,7 @@ def match(area: Area, places: Places, rain: Path, out: Path, monsoon: int) -> li
     """Samples the Passes of a Monsoon that are new, or whose sources changed. Returns their days.
 
     As many dry Cells as flooded ones are kept of each Pass. `stands_for` says how many Cells
-    each one stands for, so the true share of flooded ground is not lost.
+    each one stands for, so the true share of flooded ground in the open is not lost.
     """
     known = whole_passes(out)
     days = [d for d in known if monsoon_of(d) == monsoon]
@@ -124,7 +130,7 @@ def match(area: Area, places: Places, rain: Path, out: Path, monsoon: int) -> li
         return []
     spark = session()
     judged = _judged(spark, area, out, targets(stale, known))
-    counts = {day: _judged_cells(day, out) for day in stale}
+    counts = {day: _cells_in_the_open(day, out) for day in stale}
     share = spark.createDataFrame(
         [
             (str(day), value, min(1.0, PER_KIND / max(1, n)))
@@ -147,7 +153,8 @@ def match(area: Area, places: Places, rain: Path, out: Path, monsoon: int) -> li
     # A hash of the place and the day picks the same Cells every time, evenly over the map.
     lot = F.expr(f"(xxhash64(row, col, day) & {HASHES - 1}) / {HASHES}D")
     kept = (
-        judged.join(F.broadcast(share), ["day", "value"])
+        judged.where(IN_THE_OPEN)
+        .join(F.broadcast(share), ["day", "value"])
         .where(lot < F.col("share"))
         .withColumn("stands_for", (1 / F.col("share")).cast("float"))
         .withColumn("flooded", F.col("value") == 1)
@@ -172,7 +179,7 @@ def match(area: Area, places: Places, rain: Path, out: Path, monsoon: int) -> li
 
 
 def everywhere(area: Area, places: Places, rain: Path, out: Path, issue: date) -> DataFrame:
-    """A row for each lead and each Cell that radar has ever been able to judge."""
+    """A row for each lead and each Cell in the open that radar has ever been able to judge."""
     spark = session()
     known = whole_passes(out)
     wanted = [
@@ -180,6 +187,7 @@ def everywhere(area: Area, places: Places, rain: Path, out: Path, issue: date) -
         for lead in LEADS
     ]
     cells = _layers(spark, area, out, wanted, [])
+    cells = cells.where(IN_THE_OPEN)
     cells = cells.where("history IS NOT NULL OR exists(state, v -> v IN (0, 1))")
     cells = cells.crossJoin(
         F.broadcast(spark.createDataFrame([(str(t.day),) for t in wanted], "day STRING"))
@@ -187,9 +195,13 @@ def everywhere(area: Area, places: Places, rain: Path, out: Path, issue: date) -
     return _with_place_and_rain(spark, area, places, rain, cells, wanted)
 
 
-def _judged_cells(day: date, out: Path) -> dict[int, int]:
-    hectares = summaries(out)[str(day)]["hectares"]
-    return {v: round(hectares[name] * 100) for v, name in ((0, "dry"), (1, "flooded"))}
+def _cells_in_the_open(day: date, out: Path) -> dict[int, int]:
+    """How many dry and flooded Cells there are to choose from."""
+    with rasterio.open(out / "flood_map" / f"{day}.tif") as f:
+        found = f.read(1)
+    with rasterio.open(out / "land" / "land_cover.tif") as f:
+        found = found[~np.isin(f.read(1), HIDDEN)]
+    return {value: int((found == value).sum()) for value in (DRY, FLOODED)}
 
 
 def _code_of(day: date, out: Path) -> str | None:

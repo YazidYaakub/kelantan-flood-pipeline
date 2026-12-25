@@ -143,9 +143,11 @@ def rows(result, tmp_path_factory):
     return made, table.set_index(["row", "col"])
 
 
-def test_only_cells_that_could_be_judged_become_rows(result, rows):
+def test_only_cells_in_the_open_that_could_be_judged_become_rows(result, rows):
     _, found, _, _ = result
     _, table = rows
+    found = found.copy()
+    found[planted.FLOODED_CLEARING] = UNKNOWN  # called forest, so it could never be judged dry
     assert len(table) == np.isin(found, (DRY, FLOODED)).sum()
     assert table.flooded.sum() == (found == FLOODED).sum()
 

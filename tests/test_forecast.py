@@ -35,6 +35,7 @@ from flood.run import land
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 WEST, EAST = (45, 45), (45, 70)  # Cells in the two halves of the planted flood
 FAR = (110, 60)  # a Cell that never floods
+CLEARING = (45, 32)  # called forest. Radar could see it flooded, but could never call it dry
 
 
 @pytest.fixture(scope="module")
@@ -71,6 +72,12 @@ def test_history_counts_only_the_monsoons_before(table):
     assert table.loc["2022-11-26"].history.isna().all()  # nothing is known before it
 
 
+def test_ground_that_is_only_judged_when_flooded_teaches_nothing(table):
+    """Every such row would say "flooded", and a model would learn that this ground always is."""
+    assert ("2022-11-20", 1, *WEST) in table.index
+    assert ("2022-11-20", 1, *CLEARING) not in table.index
+
+
 def test_the_last_pass_is_from_before_the_issue_day_and_the_same_monsoon(table):
     row = table.loc[("2023-11-26", 2, *WEST)]
     assert (row.last_flooded, row.last_days_ago) == (1, 4)
@@ -99,7 +106,8 @@ def test_the_sample_can_be_weighted_back_to_the_whole_map(three, tmp_path, monke
     ).df()
     assert len(one) == pytest.approx(2_000, abs=150)
     hectares = pipeline.summaries(out)["2024-11-26"]["hectares"]
-    assert one[one.flooded].stands_for.sum() == pytest.approx(hectares["flooded"] * 100, rel=0.1)
+    in_the_open = hectares["flooded"] * 100 - 200  # without the clearing: 40 by 5 Cells
+    assert one[one.flooded].stands_for.sum() == pytest.approx(in_the_open, rel=0.05)
     assert one[~one.flooded].stands_for.sum() == pytest.approx(hectares["dry"] * 100, rel=0.1)
 
 
@@ -152,8 +160,9 @@ def test_a_forecast_says_where_it_will_be_wet_and_what_that_reaches(three, made)
     found = chances(three, ISSUE, 1)
     assert (found[WEST], found[EAST], found[FAR]) == (100, 0, 0)  # as on 20 November 2023
     assert found[planted.HILL][60, 10] == 255  # never judged
+    assert found[CLEARING] == 255  # judged only when flooded
     tomorrow = made["leads"]["1"]
-    assert (tomorrow["day"], tomorrow["hectares"]) == ("2023-11-26", pytest.approx(10, abs=0.2))
+    assert (tomorrow["day"], tomorrow["hectares"]) == ("2023-11-26", pytest.approx(8, abs=0.2))
     # Of the four planted buildings, one lies in the western half.
     assert tomorrow["districts"]["West"]["buildings"] == tomorrow["recount"]["buildings"] == 1
 

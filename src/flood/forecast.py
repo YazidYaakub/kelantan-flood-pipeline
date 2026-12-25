@@ -20,7 +20,7 @@ from flood.known import KNOWN
 from flood.rain_ahead import LEADS
 from flood.reached import Places, reached
 
-NO_CHANCE = 255  # radar was never able to judge this Cell, so nothing can be learned about it
+NO_CHANCE = 255  # radar cannot judge this Cell, or not when it is dry, so nothing can be learned
 BATCH = 1_000  # of DuckDB's own chunks: about two million rows
 
 
