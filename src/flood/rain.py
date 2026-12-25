@@ -42,7 +42,7 @@ def fetch(passes: list[date], folder: Path) -> list[date]:
             for day in missing:
                 if name := files.get(f"{day:%Y.%m.%d}"):
                     source = f"/vsicurl/{SOURCE}/{kind}/{year}/{name}"
-                    _patiently(partial(_save, source, day, folder))
+                    patiently(partial(_save, source, day, folder))
                     file_of(day, folder, backup=True).unlink(missing_ok=True)
     late = _absent(wanted, folder)
     try:
@@ -129,15 +129,15 @@ def _open(url: str) -> bytes:
         with urllib.request.urlopen(url, timeout=90) as response:
             return response.read()
 
-    return _patiently(ask)
+    return patiently(ask)
 
 
-def _patiently(ask):
-    """Asks again after a pause: the server is often busy, and then refuses or times out."""
+def patiently(ask):
+    """Asks again after a pause: servers are sometimes busy, and then refuse or time out."""
     for wait in (5, 20, 60, 120, 300):
         try:
             return ask()
         except (OSError, rasterio.errors.RasterioIOError) as e:
-            print(f"the rain server failed, asking again in {wait} s: {e}", flush=True)
+            print(f"the server failed, asking again in {wait} s: {e}", flush=True)
             time.sleep(wait)
     return ask()

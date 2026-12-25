@@ -24,12 +24,19 @@
     <h1>Kelantan floods from space</h1>
     <p class="lede">Radar satellites see through monsoon cloud. This pipeline turns their images into flood maps of Kelantan, Malaysia, and counts the buildings and roads the water reached.</p>
     <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a> <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
+    <dl id="about">
+      <div><dt>The question</dt><dd>Which buildings and roads does the water reach when Kelantan floods? Cloud hides the state from ordinary satellite photos in the monsoon, so this uses radar.</dd></div>
+      <div class="de"><dt>Data engineering</dt><dd>Most of the project. It uses eight public sources, maps every full satellite pass, counts what the water reached, and matches each map cell with the ground and the rain: over 200 million rows. It looks for new passes daily and publishes only what a checker accepts.</dd></div>
+      <div class="ml"><dt>Machine learning</dt><dd>What the data is for. The pipeline publishes a labelled training dataset. One simple model learns from two monsoons and is tested on a third, to show that the dataset is useful. It does not forecast floods.</dd></div>
+    </dl>
     <p id="live" class="note"></p>
     <p id="error" role="alert" hidden></p>
   </header>
 
   <section id="replay" aria-label="Replay of the pipeline and its flood maps" hidden>
-    <div id="flow" role="img" aria-label="Radar images and dry season images become a flood map. PostGIS counts what the water reached and DuckDB counts again. Apache Sedona on Spark matches every cell with ground and rain facts to make the training dataset. A checker decides whether it is published on this page.">
+    <div id="flow" role="img" aria-label="Radar images and dry season images become a flood map. PostGIS counts what the water reached and DuckDB counts again. Apache Sedona on Spark matches every cell with ground and rain facts to make the training dataset. A checker decides whether it is published on this page. All of that is data engineering.">
+      <div class="part de"><b>Data engineering</b></div>
+      <div class="part ml"><b>Machine learning</b></div>
       <svg id="arrows" aria-hidden="true"></svg>
       <div class="node" data-n="radar"><b>Radar images</b><i>Sentinel-1</i><span></span></div>
       <div class="node" data-n="map"><b>Flood map</b><i>rasterio, GeoTIFF</i><span></span></div>
@@ -40,7 +47,9 @@
       <div class="node" data-n="dataset"><b>Training dataset</b><i>GeoParquet</i><span></span></div>
       <div class="node" data-n="checker"><b>Checker</b><i>Python</i><span></span></div>
       <div class="node" data-n="page"><b>Published</b><i>GitHub release, this page</i><span></span></div>
-      <p class="note" data-n="runner">Dagster runs these steps on GitHub's machines, whenever the daily check finds a new pass.</p>
+      <div class="node ml" data-n="train"><b>Train a simple model</b><i>scikit-learn</i><span></span></div>
+      <div class="node ml" data-n="test"><b>Test it on 2026</b><i>scikit-learn</i><span></span></div>
+      <p class="note" data-n="runner">Dagster runs the steps up to publishing on GitHub's machines, whenever the daily check finds a new pass.</p>
     </div>
     <div id="map">
       <div class="picture"><div id="frames"></div><svg id="borders" aria-hidden="true"></svg></div>

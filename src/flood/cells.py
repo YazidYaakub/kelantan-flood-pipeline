@@ -6,6 +6,7 @@ row and column in the Area.
 
 import os
 import urllib.request
+from functools import partial
 from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
@@ -14,7 +15,7 @@ from sedona.spark import SedonaContext
 
 from flood.area import CELL, Area
 from flood.pipeline import summaries
-from flood.rain import BACKUP
+from flood.rain import BACKUP, patiently
 from flood.reached import Places
 
 MAVEN = "https://repo1.maven.org/maven2"
@@ -40,7 +41,7 @@ def jars() -> str:
         file = (JAR_FOLDER / jar.rsplit("/", 1)[-1]).resolve()
         if not file.exists():
             part = file.with_suffix(".part")
-            urllib.request.urlretrieve(f"{MAVEN}/{jar}", part)
+            patiently(partial(urllib.request.urlretrieve, f"{MAVEN}/{jar}", part))
             part.rename(file)
         files.append(str(file))
     return ":".join(files)

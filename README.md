@@ -13,9 +13,14 @@
 ![Cloud Optimized GeoTIFF](https://img.shields.io/badge/Cloud%20Optimized%20GeoTIFF-5C6BC0)
 ![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?logo=python&logoColor=white)
 
-Which roads and buildings did the water reach? This pipeline turns public radar images of Kelantan, Malaysia, into flood maps for three monsoons, counts what the water reached in each district, and prepares a dataset for machine learning. It is still following the 2026 monsoon: a daily check maps every new satellite pass.
+When Kelantan, Malaysia, floods, which buildings and roads does the water reach? This pipeline answers that from satellite radar, which sees through the cloud that covers the state for most of the monsoon. It has mapped three monsoons and is still following the third: a daily check maps every new satellite pass.
 
-Radar is used because it sees through cloud, which covers Kelantan for most of the monsoon. This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
+The project has two parts:
+
+- **Data engineering**, most of the work. It uses eight public sources, turns each full satellite pass into a flood map, counts the buildings and roads the water reached, and matches every map cell of every pass with height, land cover, rivers and rain: over 200 million rows. It runs by itself, and a checker decides what is published.
+- **Machine learning**, what the data is for. The pipeline publishes a labelled training dataset. One simple model learns from the 2024 and 2025 monsoons and is tested on 2026, to show that the dataset is useful. It does not forecast floods.
+
+This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
 
 [![Each satellite pass moves through the pipeline, from radar images to flood map, counts, training dataset and checker, and its flood map appears below. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
 
@@ -41,12 +46,18 @@ flowchart TB
   overture[Buildings, roads,<br>rivers, districts]
   rain[Daily rainfall,<br>with a backup source]
 
-  subgraph dagster [Dagster, started by a daily check on GitHub Actions]
+  subgraph de [Data engineering]
     maps[Flood map per pass<br>rasterio, Cloud Optimized GeoTIFF]
     reached[Buildings and roads reached<br>PostGIS, recounted in DuckDB]
     cells[Each 10 m cell with its place and rain<br>Apache Sedona on Spark]
     dataset[Training dataset<br>GeoParquet]
     checker{Checker}
+    live[GitHub release<br>and web page]
+  end
+
+  subgraph ml [Machine learning]
+    train[Train a simple model<br>on 2024 and 2025, scikit-learn]
+    test[Test it on 2026]
   end
 
   radar --> maps
@@ -54,14 +65,23 @@ flowchart TB
   maps --> reached
   overture --> reached
   maps --> cells
+  land --> cells
   overture --> cells
   rain --> cells
   cells --> dataset
   reached --> checker
   dataset --> checker
-  dataset --> model[Simple model<br>scikit-learn]
-  checker -->|passes| live[GitHub release<br>and web page]
+  dataset -->|2024, 2025| train
+  dataset -->|2026| test
+  train --> test
+  test --> checker
+  checker -->|passes| live
+
+  style de fill:none,stroke:#1f5f8b
+  style ml fill:none,stroke:#b8791a
 ```
+
+Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
 
 ## How flooding is found
 

@@ -88,6 +88,11 @@ jobs:
           github-token: ${{ github.token }}
           merge-multiple: true
           path: out
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: # Sedona's files, so they are not downloaded every time
+          path: data/jars
+          key: jars-${{ hashFiles('src/flood/cells.py') }}
+          restore-keys: jars-
       - run: uv sync --locked
       - run: /usr/bin/time -v uv run python -m flood land kelantan
       - run: /usr/bin/time -v uv run python -m flood cells kelantan
