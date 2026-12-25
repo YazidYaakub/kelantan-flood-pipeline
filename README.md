@@ -95,7 +95,7 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 | Steep slopes cast radar shadows | Calls them unknown |
 | An image arrives twice, or is corrected later | Uses the newest, and remakes only the maps that depend on it |
 | A pass covers only part of the state | Leaves it out of the counts and lists it |
-| Rainfall is published weeks late | Fills the missing days from a second source, and marks those rows |
+| Rainfall is published weeks late, and its server is sometimes busy | Keeps the days it has, fills the missing ones from a second source, and marks those rows |
 | Rain on the day of the pass would give the answer away | Counts only rain from before that day |
 
 ## How it stays up to date

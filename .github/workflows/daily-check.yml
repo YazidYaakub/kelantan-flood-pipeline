@@ -54,6 +54,8 @@ jobs:
         run: |
           gh release download live --dir saved --pattern flood-maps.tar.gz --pattern reached.tar.gz
           for file in flood-maps reached; do tar -C out/kelantan -xzf "saved/$file.tar.gz"; done
+          # Rain from earlier runs, so only new days are asked for.
+          gh release download live --dir saved --pattern rain.tar.gz && tar -C data -xzf saved/rain.tar.gz
           rm -r saved
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           make db

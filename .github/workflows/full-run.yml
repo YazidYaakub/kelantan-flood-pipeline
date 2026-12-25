@@ -94,6 +94,10 @@ jobs:
           key: jars-${{ hashFiles('src/flood/cells.py') }}
           restore-keys: jars-
       - run: uv sync --locked
+      - name: Rain from earlier runs, if there is any
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: if gh release download live --pattern rain.tar.gz; then tar -C data -xzf rain.tar.gz; fi
       - run: /usr/bin/time -v uv run python -m flood land kelantan
       - run: /usr/bin/time -v uv run python -m flood cells kelantan
       - run: du -sh out/*/* && df -h .
