@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Kelantan floods from space</title>
-<meta name="description" content="Three monsoons of floods in Kelantan, Malaysia, mapped from satellite radar, with the buildings and roads the water reached.">
+<title>Kelantan flood forecast</title>
+<meta name="description" content="A daily flood forecast for Kelantan, Malaysia, made from satellite radar, rain and the shape of the land, and checked against every new satellite pass.">
 <link rel="canonical" href="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Kelantan floods from space">
-<meta property="og:description" content="Three monsoons of floods in Kelantan, Malaysia, mapped from satellite radar, with the buildings and roads the water reached.">
+<meta property="og:title" content="Kelantan flood forecast">
+<meta property="og:description" content="A daily flood forecast for Kelantan, Malaysia, made from satellite radar, rain and the shape of the land, and checked against every new satellite pass.">
 <meta property="og:url" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
 <meta property="og:image" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/preview.png">
 <meta property="og:image:width" content="1200">
@@ -21,103 +21,131 @@
 <body>
 <main>
   <header>
-    <h1>Kelantan floods from space</h1>
-    <p class="lede">When Kelantan, Malaysia, floods, which buildings and roads does the water reach? Cloud hides the ground during the monsoon, so this pipeline uses satellite radar, which sees through it.</p>
+    <h1>Kelantan flood forecast</h1>
+    <p class="lede">Where is Kelantan, Malaysia, likely to be under water in the next three days, and which buildings and roads would the water reach? This pipeline makes a forecast every day from satellite radar, rain and the shape of the land. Each new satellite pass shows how good it was.</p>
+    <p class="warn">This is an experiment, not a warning service. For warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
     <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
-    <dl id="headline"></dl>
-    <dl id="about">
-      <div class="de"><dt>Data engineering</dt><dd>Most of the project. It combines eight public sources, maps every full satellite pass and counts what the water reached. It looks for new passes daily, and publishes only what a checker accepts.</dd></div>
-      <div class="ml"><dt>Machine learning</dt><dd>What the data is for. The pipeline publishes a labelled training dataset, tested with one simple model. It does not forecast floods.</dd></div>
-    </dl>
-    <p id="live" class="note"></p>
     <p id="error" role="alert" hidden></p>
   </header>
 
-  <section id="replay" aria-label="Replay of the pipeline and its flood maps" hidden>
-    <div id="flow" role="img" aria-label="Radar images and dry season images become a flood map. PostGIS counts what the water reached and DuckDB counts again. Apache Sedona on Spark matches every cell with ground and rain facts to make the training dataset. A checker decides whether it is published on this page. All of that is data engineering.">
-      <div class="part de"><b>Data engineering</b></div>
-      <div class="part ml"><b>Machine learning</b></div>
-      <svg id="arrows" aria-hidden="true"></svg>
-      <div class="node" data-n="radar"><b>Radar images</b><i>Sentinel-1</i><span></span></div>
-      <div class="node" data-n="map"><b>Flood map</b><i>rasterio, GeoTIFF</i><span></span></div>
-      <div class="node" data-n="postgis"><b>What it reached</b><i>PostGIS</i><span></span></div>
-      <div class="node" data-n="duckdb"><b>Second count</b><i>DuckDB</i><span></span></div>
-      <div class="node" data-n="facts"><b>Ground and rain</b><i>Copernicus, CHIRPS, Overture</i><span></span></div>
-      <div class="node" data-n="sedona"><b>Match every cell</b><i>Apache Sedona on Spark</i><span></span></div>
-      <div class="node" data-n="dataset"><b>Training dataset</b><i>GeoParquet</i><span></span></div>
-      <div class="node" data-n="checker"><b>Checker</b><i>Python</i><span></span></div>
-      <div class="node" data-n="page"><b>Published</b><i>GitHub release, this page</i><span></span></div>
-      <div class="node ml" data-n="train"><b>Train a simple model</b><i>scikit-learn</i><span></span></div>
-      <div class="node ml" data-n="test"><b>Test it on 2026</b><i>scikit-learn</i><span></span></div>
-      <p class="note" data-n="runner">Dagster runs the steps up to publishing on GitHub's machines, whenever the daily check finds a new pass.</p>
-    </div>
-    <div id="map">
-      <div class="picture"><div id="frames"></div><svg id="borders" aria-hidden="true"></svg></div>
+  <div id="all" hidden>
+  <section id="today" class="split" aria-label="The latest forecast">
+    <div class="map">
+      <div class="picture"><img class="ground" alt=""><img id="chance" alt=""><svg class="borders" aria-hidden="true"></svg></div>
       <ul class="key">
-        <li><i class="wet"></i>Flood water</li>
-        <li><i class="seen"></i>Radar can see the ground</li>
+        <li><i class="scale"></i>Chance of flooding, low to high</li>
+        <li><i class="seen"></i>Radar can judge the ground</li>
         <li><i class="hidden-land"></i>Hidden by trees or buildings</li>
       </ul>
     </div>
     <div class="side">
-      <h2 id="day"></h2>
-      <p id="says"></p>
-      <dl id="counters"></dl>
-      <h3>Buildings reached, by district</h3>
-      <ol id="districts"></ol>
-      <div class="controls">
-        <button id="play" type="button">Play</button>
-        <div id="views" role="radiogroup" aria-label="Part of the map"></div>
+      <div id="leads" class="choice" role="radiogroup" aria-label="How far ahead"></div>
+      <h2 id="target"></h2>
+      <p id="stale" class="warn" hidden></p>
+      <dl id="likely" class="counters"></dl>
+      <h3>Buildings likely to be reached, by district</h3>
+      <ol id="likely-districts" class="districts"></ol>
+      <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
+      <p id="made" class="note"></p>
+    </div>
+  </section>
+
+  <section id="record">
+    <h2>How good are the forecasts?</h2>
+    <p id="record-says"></p>
+    <div class="scroll" id="record-table" hidden><table><thead><tr><th>Day</th><th>Made</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Hit score</th><th class="n">Hit score of the simple rule</th><th class="n">Buildings, forecast and reached</th></tr></thead><tbody></tbody></table></div>
+    <p id="record-note" class="note" hidden>The hit score goes from 0 to 1 and counts both missed floods and false alarms. The simple rule says that everything stays as it was on the last pass. Buildings are those within 20 metres of water.</p>
+    <h3 id="pair-title"></h3>
+    <p id="pair-says"></p>
+    <div class="pair">
+      <figure><div class="picture"><img class="ground" alt=""><img id="said" alt="Map of the forecast"></div><figcaption><b>The forecast.</b> Brighter means more likely.</figcaption></figure>
+      <figure><div class="picture"><img class="ground" alt=""><img id="saw" alt="Map of the flood water radar saw"></div><figcaption><b>What radar saw</b> that day.</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="replay" aria-label="Replay of the pipeline and its flood maps">
+    <h2>How the pipeline works</h2>
+    <dl id="about">
+      <div class="de"><dt>Data engineering</dt><dd>Most of the project. It turns every full satellite pass into a flood map, counts the buildings and roads the water reached, and matches each map cell with what was known 1, 2 and 3 days before: height, rivers, past floods, the last pass, rain, and the rain that was forecast.</dd></div>
+      <div class="ml"><dt>Machine learning</dt><dd>A model learns from every monsoon since 2018 and makes a forecast every day. When a pass arrives, the saved forecasts are scored and a new model is trained. It replaces the old one only if it does better.</dd></div>
+    </dl>
+    <dl id="headline"></dl>
+    <div id="flow" role="img" aria-label="Radar images become a flood map, and PostGIS and DuckDB count what the water reached. Apache Sedona on Spark matches each cell with the ground and the rain, which makes the training dataset. A model is trained on it, kept only if it is better, and makes the forecast. A checker decides whether everything is published on this page.">
+      <div class="part de"><b>Data engineering</b></div>
+      <div class="part ml"><b>Machine learning</b></div>
+      <svg id="arrows" aria-hidden="true"></svg>
+      <div class="node" data-n="radar"><b>Radar images</b><i>Sentinel-1</i><span></span></div>
+      <div class="node" data-n="rain"><b>Rain, fallen and forecast</b><i>CHIRPS, ECMWF</i><span></span></div>
+      <div class="node" data-n="ground"><b>Ground</b><i>Copernicus DEM, WorldCover, Overture</i><span></span></div>
+      <div class="node" data-n="map"><b>Flood map</b><i>rasterio, GeoTIFF</i><span></span></div>
+      <div class="node" data-n="reached"><b>What it reached</b><i>PostGIS, checked by DuckDB</i><span></span></div>
+      <div class="node" data-n="sedona"><b>Match every cell</b><i>Apache Sedona on Spark</i><span></span></div>
+      <div class="node" data-n="dataset"><b>Training dataset</b><i>GeoParquet</i><span></span></div>
+      <div class="node" data-n="checker"><b>Checker</b><i>Python</i><span></span></div>
+      <div class="node" data-n="page"><b>Published</b><i>GitHub release, this page</i><span></span></div>
+      <div class="node ml" data-n="train"><b>Train again</b><i>scikit-learn, XGBoost</i><span></span></div>
+      <div class="node ml" data-n="keep"><b>Keep the better model</b><i>scikit-learn</i><span></span></div>
+      <div class="node ml" data-n="forecast"><b>Forecast</b><i>1, 2 and 3 days ahead</i><span></span></div>
+      <p class="note" data-n="runner">Dagster runs these steps every day on GitHub's machines. On a day without a new pass, only the rain and the forecast are new.</p>
+    </div>
+    <div class="split">
+      <div class="map">
+        <div class="picture"><div id="frames"></div><svg class="borders" aria-hidden="true"></svg></div>
+        <ul class="key">
+          <li><i class="wet"></i>Flood water</li>
+          <li><i class="seen"></i>Radar can judge the ground</li>
+          <li><i class="hidden-land"></i>Hidden by trees or buildings</li>
+        </ul>
+      </div>
+      <div class="side">
+        <h3 id="day" class="big"></h3>
+        <p id="says"></p>
+        <dl id="counters" class="counters"></dl>
+        <h3>Buildings reached, by district</h3>
+        <ol id="districts" class="districts"></ol>
+        <div class="controls">
+          <button id="play" type="button">Play</button>
+          <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
+        </div>
       </div>
     </div>
     <div class="timeline">
       <svg id="strip" aria-hidden="true"></svg>
       <input id="seek" type="range" min="0" step="1" value="0" aria-label="Date">
     </div>
-    <p class="note">Each bar is one satellite pass, as tall as the area flooded that day. Drag across them to pick a date. The line is the flow of the Sungai Kelantan near Tanah Merah, simulated by the Copernicus flood service: it shows what the river did between passes. <span id="timing"></span></p>
+    <p class="note">Each bar is one satellite pass, as tall as the area flooded that day: the largest flood of each earlier monsoon, then every pass of the latest one. Drag across them to pick a date. <span id="timing"></span></p>
   </section>
 
-  <div id="rest" hidden>
-    <section>
-      <h2>Compared with the official map</h2>
-      <p>The Copernicus emergency service maps floods from the same images with its own methods. <span id="agrees"></span></p>
-      <details>
-        <summary>See every date</summary>
-        <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th></tr></thead><tbody></tbody></table></div>
-        <p id="extra" class="note"></p>
-      </details>
-    </section>
+  <section id="models">
+    <h2>Does machine learning help?</h2>
+    <p id="models-says"></p>
+    <div class="scroll"><table id="tested"><thead><tr><th>Tested on later monsoons</th><th class="n">Ranking score</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Ranking score in 2026</th></tr></thead><tbody></tbody></table></div>
+    <p class="note" id="models-note"></p>
+    <h3>When is it trained again?</h3>
+    <p>After each new satellite pass, about every six days, because only a pass shows where it really flooded. The rain and the forecast are new every day. The new model waits until it was better on average over five passes with real flooding, and only then replaces the one in use. No model is scored on a pass it learned from.</p>
+    <ul id="decisions"></ul>
+  </section>
 
-    <section id="guess">
-      <h2>What the machine learning test shows</h2>
-      <p>The question for the model: given a place and the rain before that day, was it under water when the satellite passed? It sees height, slope, land cover, distance to a river and recent rain, but not the radar image, which holds the answer.</p>
-      <p id="model-says"></p>
-      <div class="scroll"><table id="model"><thead><tr><th>Who answers</th><th class="n">Right out of 100</th><th class="n">AUC</th></tr></thead><tbody></tbody></table></div>
-      <p class="note">AUC is another way to score it: shown one flooded and one dry cell, how often the flooded one is ranked higher. 0.5 is a coin toss, 1 is perfect.</p>
-      <p>So the dataset holds real information about where water goes, and a model can learn it. That is all this test is for. The model is still wrong too often to be used for warnings.</p>
-      <h3>One day as an example</h3>
-      <p id="guess-says"></p>
-      <div class="pair">
-        <figure><div class="picture"><img class="ground" alt=""><img id="guess-map" alt="Map of the model's guess"></div><figcaption><b>What the model guessed</b> from height, slope, land cover, rivers and rain. Brighter means more likely.</figcaption></figure>
-        <figure><div class="picture"><img class="ground" alt=""><img id="seen-map" alt="Map of the flood water radar saw"></div><figcaption><b>What radar saw</b> that day.</figcaption></figure>
-      </div>
-      <p class="note">The model also marks a lot of ground that stayed dry: it knows which places are likelier to flood, not how far the water will go. This is not a forecast and not a risk map. It is made after the day, to test whether the dataset is useful.</p>
-    </section>
+  <section>
+    <h2>Compared with the official map</h2>
+    <p>The forecasts are scored against this pipeline's own flood maps, so those have to be right. The Copernicus emergency service maps floods from the same images with its own methods. <span id="agrees"></span></p>
+    <details>
+      <summary>See every date</summary>
+      <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th></tr></thead><tbody></tbody></table></div>
+      <p id="extra" class="note"></p>
+    </details>
+  </section>
 
-    <section>
-      <h2>Data for machine learning</h2>
-      <p id="dataset"></p>
-    </section>
-
-    <section>
-      <h2>What this cannot see</h2>
-      <p id="blind"></p>
-      <p>"Reached" means flood water was mapped within 20 metres of a building or road. It is an estimate, and does not mean damaged. Some wet rice fields are still mapped as flood, mostly before the main floods. This is a demo, not a warning service: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
-    </section>
+  <section>
+    <h2>What this cannot do</h2>
+    <p id="blind"></p>
+    <p>Most forecasts can never be checked, because the satellite covers Kelantan only about every six days. "Reached" means water within 20 metres. It is an estimate, and does not mean damaged. Some wet rice fields are mapped as flood, and the model learns that too. For older monsoons, buildings and roads are those of today.</p>
+    <p id="dataset"></p>
+  </section>
   </div>
 
   <footer>
-    <p>Contains modified Copernicus Sentinel data and Copernicus Emergency Management Service information. Land cover © ESA WorldCover. Permanent water: EC JRC/Google. Rainfall: Climate Hazards Center, UC Santa Barbara, and <a href="https://open-meteo.com/">Open-Meteo.com</a>. River flow: Copernicus GloFAS through Open-Meteo.com. Buildings, roads and districts © OpenStreetMap contributors, Overture Maps Foundation. <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline#data">All sources and licences</a>.</p>
+    <p>Contains modified Copernicus Sentinel data and Copernicus Emergency Management Service information. Land cover © ESA WorldCover. Permanent water: EC JRC/Google. Rainfall: Climate Hazards Center, UC Santa Barbara, and <a href="https://open-meteo.com/">Open-Meteo.com</a>. Forecast rain: ECMWF through Open-Meteo.com. Buildings, roads and districts © OpenStreetMap contributors, Overture Maps Foundation. <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline#data">All sources and licences</a>.</p>
   </footer>
 </main>
 <script src="page.js"></script>

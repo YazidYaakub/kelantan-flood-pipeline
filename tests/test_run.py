@@ -10,7 +10,7 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, checker, dataset, history, page, pipeline, results, river
+from flood import cells, checker, dataset, history, page, pipeline, results
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -250,20 +250,17 @@ def test_the_whole_run_passes_the_checker(result, rows):
     assert checker.check(results.build(planted.AREA, out)) == []
 
 
-def test_the_page_shows_the_flood_and_the_river(result, rows, monkeypatch, tmp_path):
+def test_the_page_shows_the_flood(result, rows, tmp_path):
     summary, _, _, _ = result
     out = summary["out"]
     pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
     dataset.build(planted.AREA, out)
     results.build(planted.AREA, out)
-    flow = {"time": ["2024-11-29", "2024-11-30"], "river_discharge": [5120.4, None]}
-    monkeypatch.setattr(river, "_open", lambda url: json.dumps({"daily": flow}))
 
     page.build(planted.AREA, summary["inputs"].places, out, tmp_path)
 
     shown = json.loads((tmp_path / "data" / "results.json").read_text())
     assert shown["peak"] == "2024-11-29"
-    assert shown["river"] == {"2024-11-29": 5120}
 
     def picture(name):
         with rasterio.open(tmp_path / "data" / "north" / f"{name}.webp") as f:

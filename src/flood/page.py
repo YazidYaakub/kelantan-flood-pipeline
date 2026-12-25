@@ -9,7 +9,7 @@ import numpy as np
 import rasterio
 from rasterio.io import MemoryFile
 
-from flood import forecast, learn, models, river
+from flood import forecast, learn, models
 from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
@@ -24,7 +24,6 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
     data = site / "data"
     whole = [p for p in results["passes"] if not p["partial"]]
     peak = max(whole, key=_flooded)
-    latest = max(p["monsoon"] for p in whole)
     views = _views(area)
     shutil.rmtree(data, ignore_errors=True)
     outlines = {}
@@ -51,7 +50,6 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
         "shown": [p["day"] for p in shown(whole)],
         "peak": peak["day"],
         "views": outlines,
-        "river": river.flow([latest]),
         "forecast": _latest_forecast(out, data, views),
         "record": _record(out, data, views),
         "model": _model(out),

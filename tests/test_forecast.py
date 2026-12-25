@@ -28,7 +28,6 @@ from flood import (
     rain,
     rain_ahead,
     results,
-    river,
 )
 from flood.known import KNOWN
 from flood.run import land
@@ -187,9 +186,7 @@ def test_without_forecast_rain_there_is_no_forecast(three):
     assert not (three[1] / "forecasts" / "2024-12-24").exists()
 
 
-def test_a_forecast_is_scored_when_the_pass_arrives_and_both_are_shown(
-    three, table, tmp_path, monkeypatch
-):
+def test_a_forecast_is_scored_when_the_pass_arrives_and_both_are_shown(three, table, tmp_path):
     inputs, _, _, _ = three
     out = shutil.copytree(three[1], tmp_path / "out")
     shutil.rmtree(out / "forecasts", ignore_errors=True)
@@ -214,7 +211,6 @@ def test_a_forecast_is_scored_when_the_pass_arrives_and_both_are_shown(
     assert (one["found"], one["buildings"]) == (0, [0, 2])
     assert done["waiting"]["trained_until"] == "2024-11-26"
     results.build(planted.AREA, out)
-    monkeypatch.setattr(river, "flow", lambda monsoons: {})
     page.build(planted.AREA, inputs.places, out, tmp_path / "site")
     data = tmp_path / "site" / "data"
     shown = json.loads((data / "results.json").read_text())
