@@ -211,39 +211,44 @@ def spread(values: np.ndarray, shape: tuple) -> np.ndarray:
 
 
 def land(area: Area, inputs: Inputs, out: Path) -> None:
-    """What the ground is like on the Area's Cells, for the Training dataset."""
-    in_river = covered_by(area, inputs.places.rivers, "class IN ('river', 'canal')", touched=True)
-    grids = {
-        "height": np.full((area.height, area.width), np.nan, "float32"),
-        "slope": np.full((area.height, area.width), np.nan, "float32"),
-        "river_metres": np.full((area.height, area.width), FAR, "float32"),
-        "above_river": np.full((area.height, area.width), np.nan, "float32"),
-        "above_surroundings": np.full((area.height, area.width), np.nan, "float32"),
-        "land_cover": np.zeros((area.height, area.width), "uint8"),
-    }
+    """What the ground is like on the Area's Cells. Saved layer by layer, to fit in memory."""
+
+    def empty(value=np.nan, kind="float32"):
+        return np.full((area.height, area.width), value, kind)
+
+    def save(name: str, values: np.ndarray, nodata=float("nan")) -> None:
+        raster.write(area, out / "land" / f"{name}.tif", values, nodata)
+
+    height, grids = empty(), {"slope": empty(), "above_surroundings": empty()}
+    cover = empty(0, "uint8")
     for block, place, trim, _ in area.blocks(MARGIN):
         ground = raster.read(block, inputs.height)
-        cover = raster.read(block, inputs.land_cover, Resampling.nearest)
-        grids["height"][place] = ground[trim]
+        height[place] = ground[trim]
         grids["slope"][place] = slope(ground)[trim]
-        grids["land_cover"][place] = np.nan_to_num(cover[trim])
         even = np.nan_to_num(ground)
-        nearby = ndimage.uniform_filter(even, SURROUNDINGS)
-        grids["above_surroundings"][place] = (even - nearby)[trim]
-    level = np.nan_to_num(grids["height"])
-    grids["above_river"][:] = level  # far from any river: above the sea
+        above = even - ndimage.uniform_filter(even, SURROUNDINGS)
+        grids["above_surroundings"][place] = above[trim]
+        found = raster.read(block, inputs.land_cover, Resampling.nearest)
+        cover[place] = np.nan_to_num(found[trim])
+    save("land_cover", cover, nodata=0)
+    save("height", height)
+    for name in list(grids):
+        save(name, grids.pop(name))
+    del cover
+
+    height = np.nan_to_num(height, copy=False)
+    in_river = covered_by(area, inputs.places.rivers, "class IN ('river', 'canal')", touched=True)
+    metres = empty(FAR)
+    above_river = height.copy()  # far from any river: above the sea
     for _, place, trim, around in area.blocks(FAR // CELL):
         if (river := in_river[around]).any():
             cells, nearest = ndimage.distance_transform_edt(~river, return_indices=True)
-            metres = cells[trim] * CELL
-            grids["river_metres"][place] = np.minimum(metres, FAR)
-            above = level[place] - level[around][tuple(nearest)][trim]
-            grids["above_river"][place] = np.where(metres < FAR, above, level[place])
-    del level
-    for name in list(grids):
-        values = grids.pop(name)
-        nodata = 0 if name == "land_cover" else float("nan")
-        raster.write(area, out / "land" / f"{name}.tif", values, nodata)
+            away = cells[trim] * CELL
+            metres[place] = np.minimum(away, FAR)
+            above = height[place] - height[around][tuple(nearest)][trim]
+            above_river[place] = np.where(away < FAR, above, height[place])
+    save("river_metres", metres)
+    save("above_river", above_river)
 
 
 def agreement(block: Area, ours: np.ndarray, trim: tuple, reference: Reference) -> dict[str, int]:

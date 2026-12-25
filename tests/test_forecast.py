@@ -15,6 +15,7 @@ import pytest
 import rasterio
 
 from flood import cells, checker, dataset, forecast, history, models, pipeline, rain, rain_ahead
+from flood.known import KNOWN
 from flood.run import land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -110,7 +111,7 @@ def test_rows_for_a_forecast_are_made_like_those_the_model_learned_from(three, t
     assert set(found.day) == {str(issue + timedelta(lead)) for lead in rain_ahead.LEADS}
     row = found.set_index(["lead", "row", "col"]).loc[(1, *WEST)]
     learned = table.loc[("2024-11-26", 1, *WEST)]
-    for name in cells.KNOWN:
+    for name in KNOWN:
         assert row[name] == pytest.approx(learned[name]), name
 
 

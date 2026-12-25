@@ -23,6 +23,7 @@ from sedona.spark import SedonaContext
 
 from flood import history, rain_ahead
 from flood.area import CELL, Area
+from flood.known import LAND
 from flood.pipeline import summaries
 from flood.rain import BACKUP, LONGEST, patiently
 from flood.rain import squares as rain_squares
@@ -37,28 +38,6 @@ JARS = (
 )
 JAR_FOLDER = Path(os.environ.get("JAR_FOLDER", "data/jars"))
 TILE = 256
-LAND = {
-    "height": "float",
-    "slope": "float",
-    "river_metres": "float",
-    "above_river": "float",
-    "above_surroundings": "float",
-    "land_cover": "int",
-}
-# What a model may use. All of it was known on the issue day.
-KNOWN = (
-    *LAND,
-    "history",
-    "last_flooded",
-    "last_nearby",
-    "last_signal",
-    "last_days_ago",
-    "rain_3_days",
-    "rain_30_days",
-    "state_rain_3_days",
-    "rain_ahead",
-    "state_rain_ahead",
-)
 PER_KIND = 5_000  # Cells kept of each Pass, flooded and dry
 HASHES = 2**63
 

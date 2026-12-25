@@ -16,6 +16,7 @@ import numpy as np
 
 from flood import cells, rain, rain_ahead, raster
 from flood.area import Area
+from flood.known import KNOWN
 from flood.rain_ahead import LEADS
 from flood.reached import Places, reached
 
@@ -75,7 +76,7 @@ def _chances(area, places, water, out, issue, model, part) -> dict[int, np.ndarr
     cells.everywhere(area, places, water, out, issue).write.parquet(str(table))
     grids = {n: np.full((area.height, area.width), NO_CHANCE, "uint8") for n in LEADS}
     found = duckdb.connect().execute(
-        f"""SELECT lead, "row", col, {", ".join(cells.KNOWN)}
+        f"""SELECT lead, "row", col, {", ".join(KNOWN)}
         FROM read_parquet('{table}/*.parquet') WHERE district IS NOT NULL"""
     )
     while len(rows := found.fetch_df_chunk(BATCH)):

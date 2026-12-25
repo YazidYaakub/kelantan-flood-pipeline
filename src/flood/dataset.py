@@ -48,3 +48,13 @@ def build(area: Area, out: Path) -> dict:
     }
     (out / "training_dataset.json").write_text(json.dumps(made, indent=2) + "\n")
     return made
+
+
+def load(out: Path, before: int | None = None):
+    """The rows a model can learn from: those with rain, fallen and forecast."""
+    found = duckdb.sql(f"""
+        SELECT * EXCLUDE (geometry, day, issue_day), day::VARCHAR AS day
+        FROM read_parquet('{out}/training_dataset.parquet')
+        WHERE rain_30_days IS NOT NULL AND rain_ahead IS NOT NULL AND district IS NOT NULL
+            AND monsoon < {before or 9999}""")
+    return found.df()
