@@ -35,7 +35,7 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 
 - **Scale:** 221 satellite passes over the whole state at 10 metres, from November to March of ten monsoons (2017 to 2026). Radar could judge 1.9 billion map cells.
 - **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
-- **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 73 dates that can be compared, this ranges from 56% to 98%. On most dates the pipeline also maps water that Copernicus does not.
+- **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 73 dates that can be compared, this ranges from 56% to 98%. On most dates the pipeline also maps water that Copernicus does not, and part of that is farm water, not flood: see [flood or farm water](#flood-or-farm-water).
 - **The forecast beats both simple rules**, but it is far from exact: it found about half of the flood, and two thirds of what it marked stayed dry. [How good it is](#how-good-the-forecast-is).
 
 **[Download the dataset, flood maps and models](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** Every forecast is also [kept as it was made](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/forecasts-2026). [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is the smaller, first version, which never changes.
@@ -143,6 +143,17 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 | Anything from the day itself would give the answer away | Uses only what was known on the day the forecast is made |
 | Under trees and roofs radar can see some floods, but can never tell that it is dry | Leaves that ground out of training and forecasts, or a model would learn that it is always flooded |
 
+## Flood or farm water?
+
+Radar finds water. It cannot see why the water is there, and a rice field that a farmer filled looks the same as one under a flood. This is the main weakness of the maps, and it was tested instead of assumed:
+
+- **Is it water at all?** Mostly yes. On 12 dates with a clear Sentinel-2 photo within a day, 95% of what only this pipeline had mapped looked like water in the photo. That test is a loose one, and there are no clear photos of the largest floods.
+- **Is it flood?** Often not in the later months. Of the water mapped here, Copernicus also calls 53% flood in November, but only 8% in January and 6% in February.
+- **What did not work:** a rule that calls water normal if the same field was also wet at that time of year in other monsoons. The pass marks were written down first: keep 80% of the large floods that Copernicus also maps, and remove half of the mapped water in dry weather in January and February. It removed 65%, but kept just under 80%, and on some dates it hid half of the flood or more. The low fields that farmers fill are the same ones that flood, at the same time of year. So the rule is not used.
+- **What is done instead:** the web page shows how much rain fell in the week before each pass, and says so when it was dry.
+
+River levels or irrigation dates would probably settle it. No open source for them was found.
+
 ## How good the forecast is
 
 The question for the model: **given what is known today, how likely is this place to be under water 1, 2 or 3 days from now?** For each 10-metre cell it gets the height, slope, land cover, distance to and height above the nearest river, how often it flooded in earlier monsoons, what the last satellite pass saw there and nearby, the rain of the last 3 and 30 days, and the rain that is forecast.
@@ -153,22 +164,22 @@ Each model was trained on some monsoons and tested on a later one, for every mon
 |---|---|---|---|---|
 | Rule: "same as the last pass" | 0.12 | 33% | 68% | 0.10 |
 | Rule: "where it flooded before" | 0.16 | 38% | 83% | 0.10 |
-| Logistic regression | 0.30 | 47% | 69% | 0.26 |
-| Random Forest (coarse) | 0.35 | 51% | 68% | 0.29 |
-| Random Forest (fine) | 0.36 | 49% | 65% | 0.29 |
-| XGBoost (deep) | 0.37 | 50% | 65% | 0.27 |
-| **XGBoost (shallow), chosen** | **0.37** | **51%** | **65%** | **0.24** |
+| Logistic regression | 0.30 | 49% | 70% | 0.27 |
+| Random Forest (coarse) | 0.35 | 49% | 67% | 0.28 |
+| XGBoost (deep) | 0.36 | 51% | 67% | 0.28 |
+| XGBoost (shallow) | 0.36 | 49% | 66% | 0.26 |
+| **Random Forest (fine), chosen** | **0.36** | **49%** | **66%** | **0.29** |
 
 - **Ranking score** (average precision): how well the places that flooded are at the top of the list. Pure luck gets 0.02 (0.01 in 2026) and 1 is perfect.
 - **Flood found** and **false alarms** go together: a lower limit finds more of the flood and marks more ground that stays dry.
 
 - **What it shows:** the data holds real information about where water will be. The models rank flooded places about twice as well as the better rule.
-- **What it does not show:** that this can be trusted as a warning. On the earlier monsoons the chosen model found about half of the flood, and two thirds of what it marked stayed dry. On 2026 it found 33%, and 68% of what it marked stayed dry.
-- **The models are close to each other.** XGBoost was chosen with a very small lead, and on 2026 Random Forest did better. The choice was not changed afterwards, because then 2026 would no longer be a fair test.
+- **What it does not show:** that this can be trusted as a warning. On the earlier monsoons the chosen model found about half of the flood, and two thirds of what it marked stayed dry. On 2026 it found 26%, and 61% of what it marked stayed dry.
+- **The models are close to each other.** Random Forest won by 0.001 over XGBoost (shallow), and in an earlier full run XGBoost won by as little. Either would do. The table shows the run that is live now.
 
-**Does the rain forecast flatter the scores?** Before February 2024 nobody kept what was forecast days ahead, so for those passes a forecast made closer to the day stands in. On the passes with the real forecasts, the chosen model scored 0.38 and found 47% of the flood. On the others it scored 0.37 and found 52%.
+**Does the rain forecast flatter the scores?** Before February 2024 nobody kept what was forecast days ahead, so for those passes a forecast made closer to the day stands in. On the passes with the real forecasts, the chosen model scored 0.36 and found 43% of the flood. On the others it scored 0.37 and found 52%.
 
-**Do the stated chances hold?** Mostly, but in the middle they are too high. Of the places given a chance of about 25%, 22% flooded. Of those given about 55%, 44% did, and of those given about 86%, 82%.
+**Do the stated chances hold?** Roughly. In the middle they are a little too high, and at the top too low. Of the places given a chance of about 24%, 21% flooded. Of those given about 55%, 50% did, and of those given about 86%, 96%.
 
 **2026 was scored twice.** The first time, the forecast counted far too many buildings. The cause was the ground under trees and roofs, which was in the training data only when it was flooded. It is now left out, and every model was trained and scored again. The figures here are from the second time.
 
@@ -212,8 +223,8 @@ Code changes go through a pull request, and cannot be merged until the [tests](.
 
 - Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, most of it on the northern plain. Real flooding was larger than what is mapped here, and the forecast says nothing about that hidden ground.
 - The satellite passes every 6 days or so. Floods that came and went in between are missed, and most forecasts can never be checked.
-- Some wet rice fields are mapped as flood, most of all from late December to February. The model learns that too.
-- The count of buildings likely to be reached is often too low, because the forecast leaves out the ground between houses. For 20 December 2026 the model would have said 84, and the flood map shows 609.
+- Water that farmers keep in their rice fields is mapped as flood too, most of all in January and February, and the model learns from it: see [flood or farm water](#flood-or-farm-water).
+- The count of buildings likely to be reached is often too low, because the forecast leaves out the ground between houses. For 20 December 2026 the model would have said 94, and the flood map shows 609.
 - "Reached" means water within 20 metres. It is an estimate, and does not mean damaged. For older monsoons, the buildings and roads are those of today.
 - The large flood of December 2014 is not included: there were too few radar images then.
 

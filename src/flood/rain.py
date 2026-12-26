@@ -83,6 +83,41 @@ def squares(folder: Path) -> list[tuple]:
     return duckdb.sql(f"SELECT DISTINCT west, south, east, north FROM '{file}'").fetchall()
 
 
+def week_before(days: list[date], folder: Path, districts: str) -> dict[date, float | None]:
+    """Millimetres in the seven days before each day, on average over the districts' land. None
+    if one of the seven is missing, because that must not look like dry weather."""
+    asked = {day: [day - timedelta(n) for n in range(1, 8)] for day in days}
+    files = {}
+    for day in {d for week in asked.values() for d in week}:
+        for ending in (*KINDS.values(), BACKUP):
+            if (file := file_of(day, folder, ending)).exists():
+                files[day] = str(file)
+                break
+    if not files:
+        return dict.fromkeys(days)
+    db = duckdb.connect()
+    db.execute("INSTALL spatial; LOAD spatial")
+    db.execute(
+        f"""CREATE TABLE land AS SELECT ST_SetCRS(ST_Union_Agg(geometry), '') AS shape
+        FROM read_parquet('{districts}')"""
+    )
+    fell = dict(
+        db.execute(
+            """WITH rain AS (FROM read_parquet($1)),
+            inside AS (
+                SELECT west, south FROM (SELECT DISTINCT west, south, east, north FROM rain), land
+                WHERE ST_Intersects(shape, ST_MakeEnvelope(west, south, east, north))
+            )
+            SELECT day, avg(mm) FROM rain JOIN inside USING (west, south) GROUP BY day""",
+            [list(files.values())],
+        ).fetchall()
+    )
+    return {
+        day: sum(fell[d] for d in week) if all(d in fell for d in week) else None
+        for day, week in asked.items()
+    }
+
+
 def _save(source: str, day: date, file: Path) -> None:
     with rasterio.Env(
         GDAL_HTTP_MAX_RETRY=2,

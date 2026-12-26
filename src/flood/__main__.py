@@ -213,7 +213,7 @@ def page(area: str) -> None:
     from flood import page
     from flood.catalogue import kept_places
 
-    page.build(AREAS[area], kept_places(DATA), OUT / area, Path("site"))
+    page.build(AREAS[area], kept_places(DATA), DATA / "rain", OUT / area, Path("site"))
 
 
 if __name__ == "__main__":
