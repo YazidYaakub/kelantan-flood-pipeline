@@ -38,7 +38,7 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 - **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 73 dates that can be compared, this ranges from 56% to 98%. On most dates the pipeline also maps water that Copernicus does not, and part of that is farm water, not flood: see [flood or farm water](#flood-or-farm-water).
 - **The forecast beats both simple rules**, but it is far from exact: it found about half of the flood, and two thirds of what it marked stayed dry. [How good it is](#how-good-the-forecast-is).
 
-- **The flood risk map** was tested once on three monsoons it had never seen: high and moderate risk covered 30% of the ground and held 83% of the flooded area. [How it was tested, and what beats it](#the-flood-risk-map).
+- **The flood risk map** was tested once on three monsoons it had never seen: high and moderate risk covered 30% of the ground that radar can check and held 83% of the flooded area. [How it was tested, and what beats it](#the-flood-risk-map).
 
 **[Download the dataset, flood maps and models](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** Every forecast is also [kept as it was made](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/forecasts-2026). [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is the smaller, first version, which never changes.
 
@@ -195,7 +195,7 @@ The model was chosen by leaving out one whole monsoon at a time. Then the finish
 
 | | Needed | Got |
 |---|---|---|
-| Flooded area on high and moderate risk ground, which is 30% of the ground | 70% | **83%** |
+| Flooded area on high and moderate risk ground, which is 30% of what radar can check | 70% | **83%** |
 | Ranking score, against the rule "lower land floods first" | above 0.13 | **0.21** |
 
 What you should know before you trust it:
