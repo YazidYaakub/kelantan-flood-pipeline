@@ -24,7 +24,7 @@ from flood import models, rain, raster
 from flood.area import CELL, Area
 from flood.pipeline import summaries
 from flood.reached import Places, reached
-from flood.run import DRY, FLOODED, PERMANENT_WATER, covered_by
+from flood.run import DRY, FLOODED, PERMANENT_WATER, covered_by, without_specks
 from flood.score import score
 from flood.season import monsoon_of
 
@@ -214,6 +214,9 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
     levels[there] = LOW
     for level in (MODERATE, HIGH):
         levels[there & (chance >= limits[level])] = level
+    # Specks are not worth an estimate, as on the flood maps.
+    for level in (HIGH, MODERATE):
+        levels[hidden & (levels == level) & ~without_specks(levels >= level)] = level - 1
     # Ground beside often flooded fields came out Low far more often where trees and buildings
     # hide it. So there a low chance is no reason to call it Low.
     levels[hidden] = np.where(levels[hidden] == LOW, UNCHECKED, UNCHECKED + levels[hidden])
