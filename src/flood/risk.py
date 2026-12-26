@@ -5,6 +5,7 @@ Three Monsoons are kept sealed: nothing here reads them until the final test, wh
 """
 
 import json
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -250,11 +251,11 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
     }
 
 
-def test(area: Area, places: Places, water: Path, out: Path, reference: dict) -> dict | None:
+def test(area: Area, places: Places, water: Path, out: Path, reference: Callable) -> dict | None:
     """Scores the map as readers see it on the very wet weeks of Monsoons it never saw. Each
     Monsoon is used once: the sealed ones first, later the one that has just ended.
 
-    `reference` has the Copernicus flood map and what it could not judge, for each Pass.
+    `reference` gives the Copernicus flood map of a day, and what it could not judge.
     """
     folder = out / "risk"
     known = set(json.loads((folder / "choice.json").read_text())["monsoons"])
@@ -277,7 +278,7 @@ def test(area: Area, places: Places, water: Path, out: Path, reference: dict) ->
         earlier = [m for m in _counted(out) if m < monsoon]
         said[BEFORE] = np.round(1000 * _share_before(out, earlier, cells)).astype("int64")
         found = _read(out / "flood_map" / f"{day}.tif").ravel()[cells]
-        theirs, excluded = (grid.ravel()[cells] for grid in reference[day])
+        theirs, excluded = (grid.ravel()[cells] for grid in reference(day))
         both = (found == FLOODED) & (theirs == 1) & (excluded == 0)
         neither = (found == DRY) & (theirs == 0) & (excluded == 0)
         for kind, wet, dry in (

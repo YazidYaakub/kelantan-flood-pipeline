@@ -158,7 +158,7 @@ def test_the_sealed_monsoons_are_opened_once_and_then_learned_from(made, drawn):
         theirs[60:] = 0
         reference[day] = theirs, np.zeros_like(theirs)
 
-    done = risk.test(valley.AREA, places, water, out, reference)
+    done = risk.test(valley.AREA, places, water, out, reference.get)
 
     assert done["monsoons"] == [2019, 2022]
     assert done["passed"]
@@ -166,6 +166,6 @@ def test_the_sealed_monsoons_are_opened_once_and_then_learned_from(made, drawn):
     # 19 and 14 columns on each side, less the river, of 120 rows.
     assert done["hectares"] == pytest.approx((36 + 26) * 120 / 100, rel=0.02)
     assert done["confirmed"]["hectares"] == pytest.approx(done["hectares"] / 2, rel=0.02)
-    assert risk.test(valley.AREA, places, water, out, reference) is None
+    assert risk.test(valley.AREA, places, water, out, reference.get) is None
     again = risk.learn(valley.AREA, places, water, out)
     assert again["monsoons"] == [2018, 2019, 2020, 2021, 2022, 2023, 2024]

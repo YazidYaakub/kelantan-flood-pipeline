@@ -8,9 +8,11 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 import duckdb
+import numpy as np
 import rasterio
 from rasterio.enums import Resampling
 from rasterio.warp import transform_bounds
@@ -119,20 +121,27 @@ def monsoon(area: Area, images: list[Image], days: list[date], folder: Path) -> 
         }
         return replace(image, **files)
 
-    def reference(day: date) -> Reference:
-        maps = [i["assets"] for i in search(area, "GFM", whole_day(day), COPERNICUS)]
-        # A few recent ones do not say yet where they cannot judge, so they cannot be compared.
-        maps = [m for m in maps if "exclusion_mask" in m]
-        return Reference(
-            flooded=[store.keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
-            excluded=[store.keep(m["exclusion_mask"]["href"], codes=True) for m in maps],
-        )
-
     with ThreadPoolExecutor(6) as pool:
         needed = [i for i in images if i.day in days or i.day.month in DRY_SEASON]
         needed = list(pool.map(fetched, needed))
-        references = dict(zip(days, pool.map(reference, days), strict=True))
+        references = dict(zip(days, pool.map(partial(official_map, store), days), strict=True))
     return replace(inputs, images=needed, reference=references)
+
+
+def official_map(store: Store, day: date) -> Reference:
+    maps = [i["assets"] for i in search(store.area, "GFM", whole_day(day), COPERNICUS)]
+    # A few recent ones do not say yet where they cannot judge, so they cannot be compared.
+    maps = [m for m in maps if "exclusion_mask" in m]
+    return Reference(
+        flooded=[store.keep(m["ensemble_flood_extent"]["href"], codes=True) for m in maps],
+        excluded=[store.keep(m["exclusion_mask"]["href"], codes=True) for m in maps],
+    )
+
+
+def official_grids(area: Area, folder: Path, day: date) -> tuple[np.ndarray, np.ndarray]:
+    """What the Copernicus map says of every Cell, and where it could not judge."""
+    found = official_map(Store(area, folder), day)
+    return tuple(raster.read(area, f, Resampling.nearest) for f in (found.flooded, found.excluded))
 
 
 def radar(area: Area, year: int, direction: str, places: Places) -> tuple[list[dict], list[str]]:
