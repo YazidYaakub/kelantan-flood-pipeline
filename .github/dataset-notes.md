@@ -7,7 +7,7 @@ The results shown on the [web page](https://yazidyaakub.github.io/kelantan-flood
 - `monsoon-2017.tar.gz` and so on: for each pass of that monsoon, the flood map as a Cloud Optimized GeoTIFF (0 dry, 1 flooded, 2 permanent water, 255 unknown), and the flood outlines, buildings and roads within 20 metres of the water as GeoParquet.
 - `results.json`: all the counts and scores.
 
-`state.tar.gz` (which holds the models), `ground.tar`, `samples.tar`, `largest.tar.gz`, `rain.tar.gz` and `page-data.tar.gz` are what the next daily run starts from.
+`state.tar.gz` (which holds the models), `history.tar`, `samples.tar`, the `land-` files (height, slope, rivers and land cover), `largest.tar.gz`, `rain.tar.gz` and `page-data.tar.gz` are what the next daily run starts from.
 
 **Columns of the training dataset**
 
