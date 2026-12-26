@@ -25,7 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          gh release download live --dir assets --pattern 'training_dataset.*' --pattern results.json --pattern flood-maps.tar.gz --pattern reached.tar.gz
+          gh release download live --dir assets --pattern 'training_dataset.*' --pattern results.json \
+            --pattern 'monsoon-*.tar.gz' --pattern 'flood-risk-*'
           gh release download dataset-v1 --dir assets --pattern overture-kelantan.tar
           PYTHONPATH=src python3 -m flood.checker assets/results.json
           gh release create "$NAME" assets/* --target "$GITHUB_SHA" --title "Kelantan floods: $NAME" --notes-file .github/dataset-notes.md
