@@ -10,7 +10,7 @@ import numpy as np
 import rasterio
 from rasterio.io import MemoryFile
 
-from flood import forecast, learn, models
+from flood import forecast, learn, models, rain
 from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
@@ -20,13 +20,14 @@ LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
 FLOOD = (64, 178, 255)
 
 
-def build(area: Area, places: Places, out: Path, site: Path) -> None:
+def build(area: Area, places: Places, fell: Path, out: Path, site: Path) -> None:
     results = json.loads((out / "results.json").read_text())
     data = site / "data"
     whole = [p for p in results["passes"] if not p["partial"]]
     peak = max(whole, key=_flooded)
     views = _views(area)
     shutil.rmtree(data, ignore_errors=True)
+    week = rain.week_before([date.fromisoformat(p["day"]) for p in whole], fell, places.districts)
     outlines = {}
     for name, view in views.items():
         (data / name).mkdir(parents=True)
@@ -44,7 +45,7 @@ def build(area: Area, places: Places, out: Path, site: Path) -> None:
     page = {
         "seconds": results["seconds"],
         "dataset": {k: v for k, v in results["dataset"].items() if k != "made_from"},
-        "passes": [_short(p) for p in whole],
+        "passes": [_short(p) | {"rain_week": week[date.fromisoformat(p["day"])]} for p in whole],
         "shown": [p["day"] for p in shown(whole)],
         "peak": peak["day"],
         "views": outlines,

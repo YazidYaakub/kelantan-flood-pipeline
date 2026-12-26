@@ -20,6 +20,7 @@ function add(parent, tag, attributes = {}, text) {
 const weekday = (d) => new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${d}T00:00Z`));
 const daysSince = (d) => Math.floor((Date.now() - new Date(`${d}T00:00Z`)) / 864e5);
 const score2 = (v) => (v === null || v === undefined ? "–" : v.toFixed(2));
+const millimetres = (v) => (typeof v === "number" ? `${whole.format(v)} mm` : "–");
 const percent = (v) => (v === null || v === undefined ? "–" : share(v));
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const NAMES = { "random forest, small leaves": "Random Forest (fine)", "random forest, large leaves": "Random Forest (coarse)", "xgboost, shallow": "XGBoost (shallow)", "xgboost, deep": "XGBoost (deep)" };
@@ -338,13 +339,17 @@ function replay(run, passes, all, names, view, drawn) {
     return "Little has changed since the last pass.";
   }
 
+  // Clearly dry weather. Not a fitted limit, and wetter weeks can still have farm water.
+  const DRY_WEEK = 20;
+  const dryWeek = (p) => typeof p.rain_week === "number" && p.rain_week < DRY_WEEK;
+
   function draw() {
     if (drawnAt !== at) {
       drawnAt = at;
       const p = passes[at];
       $("day").textContent = longDay(p.day);
-      $("says").textContent = caption(p);
-      counters($("counters"), [["Hectares flooded", whole.format(p.flooded)], ["Buildings reached", whole.format(p.buildings)], ["Road reached", `${whole.format(p.km)} km`]]);
+      $("says").textContent = `${caption(p)}${dryWeek(p) ? " Little rain fell in the week before, so much of this water may be farm water in rice fields, not a flood." : ""}`;
+      counters($("counters"), [["Hectares flooded", whole.format(p.flooded)], ["Buildings reached", whole.format(p.buildings)], ["Road reached", `${whole.format(p.km)} km`], ["Rain in the week before", millimetres(p.rain_week)]]);
       bars($("districts"), names, (d) => p.districts[d].buildings, widest);
       $("seek").value = at;
       $("seek").setAttribute("aria-valuetext", `${longDay(p.day)}, ${whole.format(p.flooded)} hectares flooded`);
@@ -429,10 +434,10 @@ function rest(run, passes) {
     compared.push({ day: p.day, found: a.both / theirs });
     const tr = add(body, "tr");
     add(tr, "td", {}, shortDay(p.day));
-    for (const v of [whole.format(theirs), share(a.both / theirs), whole.format(a.only_ours)]) add(tr, "td", { class: "n" }, v);
+    for (const v of [whole.format(theirs), share(a.both / theirs), whole.format(a.only_ours), millimetres(p.rain_week)]) add(tr, "td", { class: "n" }, v);
   }
   const top = compared.find((c) => c.day === run.peak), found = compared.map((c) => c.found);
-  $("agrees").textContent = `${top ? `On ${longDay(run.peak)}, the largest flood, this pipeline found ${share(top.found)} of the flood on that map. ` : ""}Over the ${compared.length} dates that can be compared, it found from ${share(Math.min(...found))} to ${share(Math.max(...found))}. On most dates it also maps water that Copernicus does not. Part of that is probably wet rice fields.`;
+  $("agrees").textContent = `${top ? `On ${longDay(run.peak)}, the largest flood, this pipeline found ${share(top.found)} of the flood on that map. ` : ""}Over the ${compared.length} dates that can be compared, it found from ${share(Math.min(...found))} to ${share(Math.max(...found))}. On most dates it also maps water that Copernicus does not. Where clear photos could be compared, that was mostly real water, but part of it is probably water that farmers keep in their rice fields.`;
   $("extra").textContent = `"Found" is how much of the Copernicus flood this pipeline also mapped. ${passes.length - compared.length} other dates are left out because Copernicus mapped under 100 hectares, or could not judge. The numbers cover only ground that both maps can judge, so they are smaller than the totals above.`;
 
   const d = run.dataset, monsoons = Object.keys(d.monsoons);

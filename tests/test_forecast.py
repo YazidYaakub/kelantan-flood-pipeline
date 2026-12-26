@@ -220,7 +220,7 @@ def test_a_forecast_is_scored_when_the_pass_arrives_and_both_are_shown(three, ta
     assert (one["found"], one["buildings"]) == (0, [0, 2])
     assert done["waiting"]["trained_until"] == "2024-11-26"
     results.build(planted.AREA, out)
-    page.build(planted.AREA, inputs.places, out, tmp_path / "site")
+    page.build(planted.AREA, inputs.places, three[2], out, tmp_path / "site")
     data = tmp_path / "site" / "data"
     shown = json.loads((data / "results.json").read_text())
     assert shown["shown"] == ["2022-11-20", "2023-11-20", "2024-11-20", "2024-11-26"]

@@ -259,10 +259,16 @@ def test_the_page_shows_the_flood(result, rows, tmp_path):
     dataset.build(planted.AREA, out)
     results.build(planted.AREA, out)
 
-    page.build(planted.AREA, summary["inputs"].places, out, tmp_path)
+    fell = planted.rainfall(tmp_path / "rain")
+    page.build(planted.AREA, summary["inputs"].places, fell, out, tmp_path)
 
     shown = json.loads((tmp_path / "data" / "results.json").read_text())
     assert shown["peak"] == "2024-11-29"
+    # 30 mm in the west and none in the east, in the seven days before. What fell on the day
+    # itself is not counted, and a day without a file makes the week unknown, not dry.
+    week = {p["day"]: p["rain_week"] for p in shown["passes"]}
+    assert week["2024-11-29"] == pytest.approx(15)
+    assert week["2024-12-05"] is None
 
     def picture(name):
         with rasterio.open(tmp_path / "data" / "north" / f"{name}.webp") as f:

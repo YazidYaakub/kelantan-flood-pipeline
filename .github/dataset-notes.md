@@ -24,7 +24,7 @@ The results shown on the [web page](https://yazidyaakub.github.io/kelantan-flood
 | `rain_ahead`, `state_rain_ahead` | millimetres forecast from the issue day up to and including `day` |
 | `ahead_kind` | `saved` or `live`: what was forecast on the issue day. `stand-in`: before February 2024 that was not archived, so a forecast made closer to the day is used. It is better than what was really known |
 
-**Read this before training on it.** Test on a later monsoon than you train on, never on a random split: cells of one pass look alike. The answers are flood maps made from radar, not observations on the ground. Radar cannot tell flooded from dry under trees and roofs, so that ground is not in the dataset at all. Some wet rice fields are labelled as flooded, most of all from late December to February.
+**Read this before training on it.** Test on a later monsoon than you train on, never on a random split: cells of one pass look alike. The answers are flood maps made from radar, not observations on the ground. Radar cannot tell flooded from dry under trees and roofs, so that ground is not in the dataset at all. Water that farmers keep in rice fields is labelled as flooded too, most of all in January and February.
 
 **Licences.** The flood maps are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Everything else uses OpenStreetMap data, so it is under the [ODbL](https://opendatacommons.org/licenses/odbl/): share it with credit, and share what you build from it under the same licence.
 
