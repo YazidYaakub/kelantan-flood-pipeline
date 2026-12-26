@@ -13,7 +13,7 @@ import planted
 from planted import AREA, SIZE, write
 from rasterio.warp import transform
 
-from flood import rain, relief
+from flood import history, rain, relief
 from flood.reached import Places
 
 RIVER = 60  # column
@@ -65,6 +65,9 @@ def make(folder: Path) -> tuple[Places, Path, Path]:
         (out / "passes").mkdir(exist_ok=True)
         facts = {"day": str(day), "monsoon": day.year, "partial": False}
         (out / "passes" / f"{day}.json").write_text(json.dumps(facts))
+
+    for day in PASSES:
+        history.count(AREA, out, day.year)
 
     middle = AREA.left + SIZE * 5, AREA.top - SIZE * 5
     (lon,), (lat,) = transform(AREA.crs, "EPSG:4326", *([v] for v in middle))

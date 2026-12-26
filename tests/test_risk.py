@@ -1,9 +1,18 @@
 """The flood risk map of a made-up valley."""
 
+import json
+import os
+import shutil
+from datetime import date
+
 import numpy as np
 import pytest
 import rasterio
 import valley
+
+from flood import risk
+
+DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
 
 
 def layer(out, name):
@@ -30,3 +39,82 @@ def test_the_bottom_of_the_valley_is_hollow_and_its_sides_are_straight(made):
     bend = layer(out, "risk/curvature")
     assert bend[60, 59:62].min() < -0.1
     assert abs(bend[40:80, 80:95]).max() < 0.05
+
+
+def test_only_passes_after_a_very_wet_week_count_and_sealed_ones_are_named_apart(made):
+    places, water, out = made
+    open_, sealed = risk.very_wet(out, water, places)
+    assert [str(d) for d in open_] == [
+        "2018-11-20",
+        "2020-11-20",
+        "2021-11-20",
+        "2023-11-20",
+        "2024-11-20",
+    ]
+    assert [str(d) for d in sealed] == ["2019-11-20", "2022-11-20"]
+    assert open_[date(2020, 11, 20)] == pytest.approx(210)
+
+
+@pytest.fixture(scope="module")
+def chosen(made):
+    """Everything up to the choice, on a copy without the sealed maps: it must not miss them."""
+    places, water, out = made
+    apart = out.parent / "without-sealed"
+    shutil.copytree(out, apart)
+    for day in ("2019-11-20", "2022-11-20"):
+        (apart / "flood_map" / f"{day}.tif").unlink()
+        for kind in ("judged", "flooded"):
+            (apart / "counts" / f"{day[:4]}-{kind}.tif").unlink()
+    risk.learn(valley.AREA, places, water, apart)
+    return places, water, apart
+
+
+def test_the_choice_needs_no_sealed_monsoon_and_says_what_it_learned_from(chosen):
+    _, _, out = chosen
+    choice = json.loads((out / "risk" / "choice.json").read_text())
+    assert choice["monsoons"] == [2018, 2020, 2021, 2023, 2024]
+    assert choice["chosen"] in risk.KINDS
+    assert set(choice["tested"]) == {*risk.KINDS, *risk.RULES}
+    # The valley floods from the bottom up, so height alone is nearly right here.
+    assert choice["tested"]["lower land floods first"]["ranking"] > 0.8
+    assert choice["tested"][choice["chosen"]]["ranking"] > 0.8
+
+
+@pytest.fixture(scope="module")
+def drawn(chosen):
+    places, water, out = chosen
+    return out, risk.draw(valley.AREA, places, water, out, DATABASE)
+
+
+def test_the_levels_have_their_shares_of_the_ground_radar_can_check(drawn):
+    out, _ = drawn
+    levels = layer(out, "risk/levels")
+    checked = levels[(levels > 0) & (levels < 10)]
+    shares = [np.mean(checked == n) for n in (risk.HIGH, risk.MODERATE, risk.LOW)]
+    assert shares == pytest.approx([0.1, 0.2, 0.7], abs=0.03)
+
+
+def test_the_bottom_of_the_valley_is_high_and_the_river_itself_is_left_out(drawn):
+    out, _ = drawn
+    levels = layer(out, "risk/levels")
+    assert (levels[20:100, 56:59] == risk.HIGH).mean() > 0.9
+    assert (levels[20:100, 5:20] == risk.LOW).mean() > 0.9
+    assert (levels[:, valley.RIVER] == 0).all()
+
+
+def test_hidden_ground_gets_an_estimate_that_is_marked(drawn):
+    out, _ = drawn
+    levels = layer(out, "risk/levels")
+    assert (levels[valley.FOREST] > risk.UNCHECKED).all()
+    assert (levels[:, :90] < risk.UNCHECKED).all()
+
+
+def test_buildings_on_checked_ground_are_part_of_all_of_them(drawn):
+    _, made = drawn
+    for level in ("high", "at_least_moderate"):
+        its = made["stands"][level]
+        for part in ("checked", "all"):
+            buildings = sum(d["buildings"] for d in its[part]["districts"].values())
+            assert buildings == its[part]["recount"]["buildings"]
+        for name, district in its["checked"]["districts"].items():
+            assert district["buildings"] <= its["all"]["districts"][name]["buildings"]

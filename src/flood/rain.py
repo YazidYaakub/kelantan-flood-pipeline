@@ -86,36 +86,40 @@ def squares(folder: Path) -> list[tuple]:
 def week_before(days: list[date], folder: Path, districts: str) -> dict[date, float | None]:
     """Millimetres in the seven days before each day, on average over the districts' land. None
     if one of the seven is missing, because that must not look like dry weather."""
-    asked = {day: [day - timedelta(n) for n in range(1, 8)] for day in days}
-    files = {}
-    for day in {d for week in asked.values() for d in week}:
-        for ending in (*KINDS.values(), BACKUP):
-            if (file := file_of(day, folder, ending)).exists():
-                files[day] = str(file)
-                break
-    if not files:
-        return dict.fromkeys(days)
+    weeks = {day: week_by_square(day, folder) for day in days}
     db = duckdb.connect()
     db.execute("INSTALL spatial; LOAD spatial")
-    db.execute(
-        f"""CREATE TABLE land AS SELECT ST_SetCRS(ST_Union_Agg(geometry), '') AS shape
-        FROM read_parquet('{districts}')"""
-    )
-    fell = dict(
-        db.execute(
-            """WITH rain AS (FROM read_parquet($1)),
-            inside AS (
-                SELECT west, south FROM (SELECT DISTINCT west, south, east, north FROM rain), land
-                WHERE ST_Intersects(shape, ST_MakeEnvelope(west, south, east, north))
-            )
-            SELECT day, avg(mm) FROM rain JOIN inside USING (west, south) GROUP BY day""",
-            [list(files.values())],
+    land = {
+        tuple(square)
+        for square in db.execute(
+            f"""WITH land AS (SELECT ST_SetCRS(ST_Union_Agg(geometry), '') AS shape
+                FROM read_parquet('{districts}'))
+            SELECT s[1], s[2] FROM (SELECT unnest($1::DOUBLE[4][]) AS s), land
+            WHERE ST_Intersects(shape, ST_MakeEnvelope(s[1], s[2], s[3], s[4]))""",
+            [[list(s) for s in squares(folder)]],
         ).fetchall()
-    )
-    return {
-        day: sum(fell[d] for d in week) if all(d in fell for d in week) else None
-        for day, week in asked.items()
     }
+    return {
+        day: float(np.mean([mm for square, mm in week.items() if square in land])) if week else None
+        for day, week in weeks.items()
+    }
+
+
+def week_by_square(day: date, folder: Path) -> dict[tuple[float, float], float] | None:
+    """The same for each square of the rain map, by its west and south edge."""
+    files = [_best(day - timedelta(n), folder) for n in range(1, 8)]
+    if None in files:
+        return None
+    rows = duckdb.execute(
+        "SELECT west, south, sum(mm) FROM read_parquet($1) GROUP BY 1, 2",
+        [[str(f) for f in files]],
+    ).fetchall()
+    return {(west, south): mm for west, south, mm in rows}
+
+
+def _best(day: date, folder: Path) -> Path | None:
+    files = (file_of(day, folder, ending) for ending in (*KINDS.values(), BACKUP))
+    return next((f for f in files if f.exists()), None)
 
 
 def _save(source: str, day: date, file: Path) -> None:
