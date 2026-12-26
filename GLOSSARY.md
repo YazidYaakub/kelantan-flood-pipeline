@@ -28,7 +28,13 @@
 
 **Lead**: how many days ahead a Forecast looks: 1, 2 or 3.
 
-**Susceptibility**: how likely a Cell is to flood at some point in a Monsoon, on no particular date.
+**Very wet week**: seven days in which at least 150 mm of rain fell on average over Kelantan.
+
+**Susceptibility**: how likely a Cell is to be under water when a Pass follows a Very wet week, judged from the land and its usual rain, not from past floods. It says where, on no particular date.
+
+**Flood risk map**: Susceptibility together with the buildings and roads that stand there.
+
+**Unchecked ground**: Cells where radar cannot tell, so their Susceptibility is an estimate that no Pass can confirm. Shown and counted apart.
 
 **Forecast**: for one Issue day and Lead, how likely each Cell is to be flooded on that day. It is saved once and never changed. It is an experiment, not a warning.
 
