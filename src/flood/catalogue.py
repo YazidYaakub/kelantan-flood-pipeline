@@ -78,6 +78,14 @@ def ground(area: Area, folder: Path) -> Inputs:
     )
 
 
+def wider_height(area: Area, margin: int) -> list[str]:
+    """Addresses of the height data for the Area and the land around it. Nothing is fetched."""
+    more = margin // CELL
+    wide = area.part(-more, -more, area.height + 2 * more, area.width + 2 * more)
+    key = token("cop-dem-glo-30")
+    return [f"{i['assets']['data']['href']}?{key}" for i in search(wide, "cop-dem-glo-30")]
+
+
 def listed(area: Area, year: int, direction: str, places: Places) -> tuple[list[Image], list[str]]:
     """The images there are of one Monsoon from one Direction, by address. Nothing is fetched.
 
