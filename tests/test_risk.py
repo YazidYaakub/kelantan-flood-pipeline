@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 import rasterio
 import valley
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 from flood import risk
 
@@ -41,18 +42,14 @@ def test_the_bottom_of_the_valley_is_hollow_and_its_sides_are_straight(made):
     assert abs(bend[40:80, 80:95]).max() < 0.05
 
 
-def test_only_passes_after_a_very_wet_week_count_and_sealed_ones_are_named_apart(made):
+def test_only_passes_after_a_very_wet_week_count(made):
     places, water, out = made
-    open_, sealed = risk.very_wet(out, water, places)
-    assert [str(d) for d in open_] == [
-        "2018-11-20",
-        "2020-11-20",
-        "2021-11-20",
-        "2023-11-20",
-        "2024-11-20",
-    ]
-    assert [str(d) for d in sealed] == ["2019-11-20", "2022-11-20"]
-    assert open_[date(2020, 11, 20)] == pytest.approx(210)
+    wet = risk.very_wet(out, water, places)
+    assert [d.year for d in wet] == [2018, 2019, 2020, 2021, 2022, 2023, 2024]
+    assert date(2018, 11, 26) not in wet  # wide water, but a dry week
+    assert wet[date(2020, 11, 20)] == pytest.approx(210)
+    # A Monsoon counts only once it has ended.
+    assert date(2024, 11, 20) not in risk.very_wet(out, water, places, today=date(2025, 3, 1))
 
 
 def test_heights_are_measured_against_the_river_and_the_land_around(made):
@@ -117,7 +114,9 @@ def test_the_bottom_of_the_valley_is_high_and_the_river_itself_is_left_out(drawn
 def test_hidden_ground_gets_an_estimate_that_is_marked(drawn):
     out, _ = drawn
     levels = layer(out, "risk/levels")
-    assert (levels[valley.FOREST] > risk.UNCHECKED).all()
+    assert (levels[valley.FOREST] >= risk.UNCHECKED).all()
+    # A low chance there means not known. It must never read as safe.
+    assert (levels != risk.UNCHECKED + risk.LOW).all()
     assert (levels[:, :90] < risk.UNCHECKED).all()
 
 
@@ -130,3 +129,43 @@ def test_buildings_on_checked_ground_are_part_of_all_of_them(drawn):
             assert buildings == its[part]["recount"]["buildings"]
         for name, district in its["checked"]["districts"].items():
             assert district["buildings"] <= its["all"]["districts"][name]["buildings"]
+
+
+def test_ranking_from_counts_is_the_usual_average_precision():
+    rng = np.random.default_rng(1)
+    rank, flooded = rng.integers(0, 20, 2_000), rng.random(2_000) < 0.3
+    rank[flooded] = np.minimum(rank[flooded] + 4, 19)
+    count = [np.bincount(rank[its], minlength=20) for its in (flooded, ~flooded)]
+    found = risk.ranking(*count)
+    assert found["ranking"] == pytest.approx(average_precision_score(flooded, rank))
+    assert found["roc"] == pytest.approx(roc_auc_score(flooded, rank))
+
+
+def test_the_sealed_monsoons_are_opened_once_and_then_learned_from(made, drawn):
+    places, water, whole = made
+    out, _ = drawn
+    for day in ("2019-11-20", "2022-11-20"):
+        for file in (
+            f"flood_map/{day}.tif",
+            f"counts/{day[:4]}-judged.tif",
+            f"counts/{day[:4]}-flooded.tif",
+        ):
+            shutil.copy(whole / file, out / file)
+    # Copernicus sees the same water, but only in the north.
+    reference = {}
+    for day in (date(2019, 11, 20), date(2022, 11, 20)):
+        theirs = (layer(out, f"flood_map/{day}") == 1).astype("float32")
+        theirs[60:] = 0
+        reference[day] = theirs, np.zeros_like(theirs)
+
+    done = risk.test(valley.AREA, places, water, out, reference)
+
+    assert done["monsoons"] == [2019, 2022]
+    assert done["passed"]
+    assert done["ground"]["high"] == pytest.approx(0.1, abs=0.03)
+    # 19 and 14 columns on each side, less the river, of 120 rows.
+    assert done["hectares"] == pytest.approx((36 + 26) * 120 / 100, rel=0.02)
+    assert done["confirmed"]["hectares"] == pytest.approx(done["hectares"] / 2, rel=0.02)
+    assert risk.test(valley.AREA, places, water, out, reference) is None
+    again = risk.learn(valley.AREA, places, water, out)
+    assert again["monsoons"] == [2018, 2019, 2020, 2021, 2022, 2023, 2024]

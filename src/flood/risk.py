@@ -5,7 +5,7 @@ Three Monsoons are kept sealed: nothing here reads them until the final test, wh
 """
 
 import json
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import duckdb
@@ -26,10 +26,10 @@ from flood.pipeline import summaries
 from flood.reached import Places, reached
 from flood.run import DRY, FLOODED, PERMANENT_WATER, covered_by
 from flood.score import score
+from flood.season import monsoon_of
 
 VERY_WET = 150  # millimetres in the week before, on average over the state
 SEALED = (2019, 2022, 2025)
-LAST = 2025  # the last Monsoon that has ended
 PER_KIND = 10_000  # Cells of each Pass, flooded and dry
 
 SHAPE = "height slope above_river above_surroundings wetness curvature".split()  # see relief
@@ -52,28 +52,38 @@ BEFORE, LOWER, OTHERS = RULES = (
 )
 
 LOW, MODERATE, HIGH = 1, 2, 3
-UNCHECKED = 10  # added to the level of ground that radar cannot check
+UNCHECKED = 10  # added to the level of ground that radar cannot check. Alone it means not known
 SHARES = {HIGH: 0.10, MODERATE: 0.20}
+LEVELS = ("low", "moderate", "high")
+NEEDED = 0.7  # of the flooded area, on High and Moderate ground
 FINEST = 65_534  # a chance is saved in this many steps
 NO_CHANCE = 65_535
 
 
-def very_wet(out: Path, water: Path, places: Places) -> tuple[dict, dict]:
-    """The Passes after a very wet week and how much fell: those to learn from, and the sealed."""
+def very_wet(out: Path, water: Path, places: Places, today: date | None = None) -> dict:
+    """The Passes after a very wet week in Monsoons that have ended, and how much fell."""
+    last = monsoon_of(today or datetime.now(UTC).date()) - 1
     whole = {date.fromisoformat(day): p for day, p in summaries(out).items() if not p["partial"]}
-    fell = rain.week_before(sorted(whole), water, places.districts)
-    wet = {day: mm for day, mm in fell.items() if mm is not None and mm >= VERY_WET}
-    apart = ({}, {})
-    for day, mm in wet.items():
-        if whole[day]["monsoon"] <= LAST:
-            apart[whole[day]["monsoon"] in SEALED][day] = mm
-    return apart
+    ended = sorted(day for day, p in whole.items() if p["monsoon"] <= last)
+    fell = rain.week_before(ended, water, places.districts)
+    return {day: mm for day, mm in fell.items() if mm is not None and mm >= VERY_WET}
+
+
+def _to_learn(out: Path, wet: dict) -> dict:
+    """Without the sealed Monsoons, until the test has opened them."""
+    opened = {m for test in tests(out) for m in test["monsoons"]}
+    return {d: mm for d, mm in wet.items() if monsoon_of(d) not in set(SEALED) - opened}
+
+
+def tests(out: Path) -> list[dict]:
+    file = out / "risk" / "tests.json"
+    return json.loads(file.read_text()) if file.exists() else []
 
 
 def learn(area: Area, places: Places, water: Path, out: Path) -> dict:
     """Compares the models and the rules, leaving out one whole Monsoon at a time, and writes
     down the choice and the model."""
-    days, _ = very_wet(out, water, places)
+    days = _to_learn(out, very_wet(out, water, places))
     rows = sample(area, water, out, list(days))
     monsoons = sorted(rows.monsoon.unique().tolist())
     tested = {}
@@ -204,7 +214,9 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
     levels[there] = LOW
     for level in (MODERATE, HIGH):
         levels[there & (chance >= limits[level])] = level
-    levels[hidden] += UNCHECKED
+    # Ground beside often flooded fields came out Low far more often where trees and buildings
+    # hide it. So there a low chance is no reason to call it Low.
+    levels[hidden] = np.where(levels[hidden] == LOW, UNCHECKED, UNCHECKED + levels[hidden])
     raster.write(area, folder / "levels.tif", levels, nodata=0)
 
     stands = {}
@@ -224,11 +236,115 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
         "limits": {name: limits[names[name]] / FINEST for name in ("high", "moderate")},
         "hectares": {
             "checked": {name: _hectares(count[n]) for name, n in names.items()},
-            "unchecked": {name: _hectares(count[UNCHECKED + n]) for name, n in names.items()},
+            "unchecked": {
+                "not_known": _hectares(count[UNCHECKED]),
+                "moderate": _hectares(count[UNCHECKED + MODERATE]),
+                "high": _hectares(count[UNCHECKED + HIGH]),
+            },
             "high_on_rice_land": _hectares(((levels == HIGH) & (cover == RICE)).sum()),
         },
         "stands": stands,
     }
+
+
+def test(area: Area, places: Places, water: Path, out: Path, reference: dict) -> dict | None:
+    """Scores the map as readers see it on the very wet weeks of Monsoons it never saw. Each
+    Monsoon is used once: the sealed ones first, later the one that has just ended.
+
+    `reference` has the Copernicus flood map and what it could not judge, for each Pass.
+    """
+    folder = out / "risk"
+    known = set(json.loads((folder / "choice.json").read_text())["monsoons"])
+    known |= {m for earlier in tests(out) for m in earlier["monsoons"]}
+    days = [d for d in very_wet(out, water, places) if monsoon_of(d) not in known]
+    if not days:
+        return None
+    levels = _read(folder / "levels.tif").ravel()
+    cells = np.flatnonzero((levels > 0) & (levels < UNCHECKED))
+    levels = levels[cells]
+    height = _read(folder / "height.tif").ravel()[cells]
+    said = {
+        "map": _read(folder / "chance.tif").ravel()[cells].astype("int64"),
+        LOWER: np.round(10 * (height.max() - height)).astype("int64"),
+    }
+    seen = {}  # Monsoon, which water, what ranks: how many Cells of each rank were flooded and dry
+    caught = {}
+    for day in days:
+        monsoon = monsoon_of(day)
+        earlier = [m for m in _counted(out) if m < monsoon]
+        said[BEFORE] = np.round(1000 * _share_before(out, earlier, cells)).astype("int64")
+        found = _read(out / "flood_map" / f"{day}.tif").ravel()[cells]
+        theirs, excluded = (grid.ravel()[cells] for grid in reference[day])
+        both = (found == FLOODED) & (theirs == 1) & (excluded == 0)
+        neither = (found == DRY) & (theirs == 0) & (excluded == 0)
+        for kind, wet, dry in (
+            ("mapped", found == FLOODED, found == DRY),
+            ("confirmed", both, neither),
+        ):
+            for name, rank in said.items():
+                key = monsoon, kind, name
+                count = [np.bincount(rank[its], minlength=rank.max() + 1) for its in (wet, dry)]
+                seen[key] = [a + b for a, b in zip(seen.get(key, (0, 0)), count, strict=True)]
+            for place, its in (("wet", wet), ("all", wet | dry)):
+                count = np.bincount(levels[its], minlength=HIGH + 1)[LOW:]
+                caught[monsoon, kind, place] = caught.get((monsoon, kind, place), 0) + count
+
+    def scores(monsoons, kind):
+        names = {}
+        for name in said:
+            wet, dry = (_add([seen[m, kind, name][n] for m in monsoons]) for n in (0, 1))
+            names[name] = ranking(wet, dry)
+        wet, ground = (sum(caught[m, kind, place] for m in monsoons) for place in ("wet", "all"))
+        return {
+            "ranking": {name: found["ranking"] for name, found in names.items()},
+            "roc": {name: found["roc"] for name, found in names.items()},
+            "hectares": _hectares(wet.sum()),
+            "caught": dict(zip(LEVELS, (wet / wet.sum()).tolist(), strict=True)),
+            "ground": dict(zip(LEVELS, (ground / ground.sum()).tolist(), strict=True)),
+        }
+
+    monsoons = sorted({monsoon_of(d) for d in days})
+    made = {
+        "monsoons": monsoons,
+        "passes": [str(d) for d in days],
+        **scores(monsoons, "mapped"),
+        "confirmed": scores(monsoons, "confirmed"),
+        "by_monsoon": {str(m): scores([m], "mapped") for m in monsoons},
+    }
+    upper = made["caught"]["moderate"] + made["caught"]["high"]
+    made["marks"] = {
+        "ranking": {"got": made["ranking"]["map"], "needed": made["ranking"][LOWER]},
+        "caught": {"got": upper, "needed": NEEDED},
+    }
+    made["passed"] = (
+        made["marks"]["ranking"]["got"] > made["marks"]["ranking"]["needed"] and upper >= NEEDED
+    )
+    (folder / "tests.json").write_text(json.dumps([*tests(out), made], indent=1) + "\n")
+    return made
+
+
+def ranking(wet: np.ndarray, dry: np.ndarray) -> dict[str, float]:
+    """Average precision and the area under the ROC curve, from how many Cells of each rank
+    were flooded and how many stayed dry. The highest rank comes last."""
+    wet, dry = (np.asarray(v, "float64")[::-1] for v in (wet, dry))
+    found, wrong = wet.cumsum(), dry.cumsum()
+    right = np.divide(found, found + wrong, out=np.zeros_like(found), where=found + wrong > 0)
+    pairs = (wet * (dry.sum() - wrong + dry / 2)).sum()
+    return {
+        "ranking": float((wet * right).sum() / wet.sum()),
+        "roc": float(pairs / (wet.sum() * dry.sum())),
+    }
+
+
+def _add(counts: list[np.ndarray]) -> np.ndarray:
+    total = np.zeros(max(len(c) for c in counts))
+    for c in counts:
+        total[: len(c)] += c
+    return total
+
+
+def _counted(out: Path) -> list[int]:
+    return sorted(int(f.name.split("-")[0]) for f in (out / "counts").glob("*-judged.tif"))
 
 
 def _limits(count: np.ndarray) -> dict[int, int]:
