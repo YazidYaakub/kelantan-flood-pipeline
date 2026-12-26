@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from datetime import date, timedelta
 from pathlib import Path
 
 import duckdb
@@ -9,12 +10,12 @@ import numpy as np
 import rasterio
 from rasterio.io import MemoryFile
 
-from flood import river
+from flood import forecast, learn, models
 from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
 
-GUESS = (255, 176, 59)
+CHANCE = (255, 176, 59)
 LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
 FLOOD = (64, 178, 255)
 
@@ -22,56 +23,158 @@ FLOOD = (64, 178, 255)
 def build(area: Area, places: Places, out: Path, site: Path) -> None:
     results = json.loads((out / "results.json").read_text())
     data = site / "data"
-    shutil.rmtree(data, ignore_errors=True)
     whole = [p for p in results["passes"] if not p["partial"]]
-    peak = max(whole, key=lambda p: p["hectares"]["flooded"])
-    views = {}
-    for name, (row, col, height, width, scale) in _views(area).items():
-        window = rasterio.windows.Window(col, row, width, height)
-        folder = data / name
-        folder.mkdir(parents=True)
-        seen = np.zeros((height // scale, width // scale))
-        for p in whole:
-            with rasterio.open(out / "flood_map" / f"{p['day']}.tif") as f:
-                cells = f.read(1, window=window)
-            wet = _share(cells == FLOODED, scale)
-            seen = np.maximum(seen, _share(np.isin(cells, (DRY, FLOODED)), scale))
-            # A pixel holds many Cells. Its strength says how much of it is under water.
-            alpha = np.where(wet > 0, 60 + 195 * np.sqrt(wet), 0)
-            _picture(folder / f"{p['day']}.webp", FLOOD, alpha)
-            water = _share(cells == PERMANENT_WATER, scale)
-        with rasterio.open(out / "land" / "land_cover.tif") as f:
-            on_land = _share(~np.isin(f.read(1, window=window), (0, 80)), scale) > 0.5
-        base = np.where((seen > 0.5)[..., None], SEEN, LAND)
-        base = np.where((water > 0.4)[..., None] | ~on_land[..., None], WATER, base)
-        _picture(folder / "land.webp", base, None)
-        box = area.left + col * CELL, area.top - row * CELL
-        views[name] = {
+    peak = max(whole, key=_flooded)
+    views = _views(area)
+    shutil.rmtree(data, ignore_errors=True)
+    outlines = {}
+    for name, view in views.items():
+        (data / name).mkdir(parents=True)
+        _land(out, data / name / "land.webp", view)
+        row, col, height, width, scale = view
+        outlines[name] = {
             "width": width // scale,
             "height": height // scale,
-            "districts": _outlines(places, area, box, scale),
+            "districts": _outlines(
+                places, area, (area.left + col * CELL, area.top - row * CELL), scale
+            ),
         }
-    if results["model"]:
-        _guess(area, out, data, results["model"]["guess"]["day"])
-    names = ("area", "places", "too_small", "cells", "model", "seconds")
-    keep = {k: results[k] for k in names}
-    keep["river"] = river.flow(sorted({p["monsoon"] for p in whole}))
-    dataset = {k: v for k, v in results["dataset"].items() if k != "made_from"}
-    page = {**keep, "dataset": dataset, "passes": whole, "peak": peak["day"], "views": views}
+        for p in shown(whole):
+            _flood(out / "flood_map" / f"{p['day']}.tif", data / name / f"{p['day']}.webp", view)
+    page = {
+        "seconds": results["seconds"],
+        "dataset": {k: v for k, v in results["dataset"].items() if k != "made_from"},
+        "passes": [_short(p) for p in whole],
+        "shown": [p["day"] for p in shown(whole)],
+        "peak": peak["day"],
+        "views": outlines,
+        "forecast": _latest_forecast(out, data, views),
+        "missed": _missed(out),
+        "record": _record(out, data, views),
+        "model": _model(out),
+        "look_back": _look_back(out, data, views),
+    }
     (data / "results.json").write_text(json.dumps(page, separators=(",", ":")) + "\n")
 
 
-def _guess(area: Area, out: Path, data: Path, day: str) -> None:
-    """The model's Guess, on the same ground as the first view."""
-    name, (row, col, height, width, scale) = next(iter(_views(area).items()))
-    with rasterio.open(out / "guess.tif") as f:
+def shown(whole: list[dict]) -> list[dict]:
+    """The Passes in the Replay: the largest flood of each Monsoon, and all of the latest one."""
+    latest = max(p["monsoon"] for p in whole)
+    largest = {}
+    for p in whole:
+        if p["monsoon"] not in largest or _flooded(p) > _flooded(largest[p["monsoon"]]):
+            largest[p["monsoon"]] = p
+    return [p for p in whole if p["monsoon"] == latest or largest[p["monsoon"]] is p]
+
+
+def _flooded(p: dict) -> float:
+    return p["hectares"]["flooded"]
+
+
+def _short(p: dict) -> dict:
+    names = "day monsoon hectares agreement districts images dry_images seconds".split()
+    return {name: p[name] for name in names}
+
+
+def _latest_forecast(out: Path, data: Path, views: dict) -> dict | None:
+    if not (made := forecast.records(out)):
+        return None
+    record = made[-1]
+    _chances(out / "forecasts" / record["issue_day"], data, views, "forecast", record["leads"])
+    return record
+
+
+def _missed(out: Path) -> list[str]:
+    """Days without a Forecast, between the first and the latest."""
+    made = [r["issue_day"] for r in forecast.records(out)]
+    if not made:
+        return []
+    first, last = (date.fromisoformat(d) for d in (made[0], made[-1]))
+    days = (first + timedelta(n) for n in range((last - first).days))
+    return [str(d) for d in days if str(d) not in made and forecast.has_forecast(d)]
+
+
+def _record(out: Path, data: Path, views: dict) -> list[dict]:
+    """What was said before each Pass, and how it turned out."""
+    log = learn.log(out)
+    for entry in log[-learn.SHOWN :]:
+        for scored in entry["forecasts"]:
+            folder = out / "forecasts" / scored["issue_day"]
+            lead = str(scored["lead"])
+            if (folder / f"chance-{lead}.tif").exists():
+                _chances(folder, data, views, f"said-{entry['day']}", [lead])
+                scored["picture"] = True
+    return log
+
+
+def _model(out: Path) -> dict | None:
+    if not (out / "model" / "choice.json").exists():
+        return None
+    in_use = models.load(out / "model" / "in_use.joblib")
+    choice = json.loads((out / "model" / "choice.json").read_text())
+    tested = {
+        name: {k: t[k] for k in ("ranking", "all", "by_rain", "steady")}
+        for name, t in choice["tested"].items()
+    }
+    return {
+        "in_use": in_use.name,
+        "trained_until": in_use.trained_until,
+        "chosen": choice["chosen"],
+        "learner": choice["learner"],
+        "limit": choice["limit"],
+        "tested": tested,
+        "kept_aside": choice["kept_aside"],
+    }
+
+
+def _look_back(out: Path, data: Path, views: dict) -> dict | None:
+    file = out / "look_back" / "score.json"
+    if not file.exists():
+        return None
+    scored = json.loads(file.read_text())
+    _chances(out / "look_back" / scored["issue_day"], data, views, "look-back", ["1"])
+    return scored
+
+
+def _chances(folder: Path, data: Path, views: dict, name: str, leads) -> None:
+    """How likely flooding is, as strong as the chance."""
+    for view, (row, col, height, width, scale) in views.items():
+        window = rasterio.windows.Window(col, row, width, height)
+        for lead in leads:
+            with rasterio.open(folder / f"chance-{lead}.tif") as f:
+                cells = f.read(1, window=window)
+            there = _share(cells != forecast.NO_CHANCE, scale)
+            total = _share(np.where(cells == forecast.NO_CHANCE, 0, cells / 100), scale)
+            chance = np.divide(total, there, out=np.zeros_like(total), where=there > 0)
+            # Fainter where few of the pixel's Cells could ever be judged.
+            _picture(data / view / f"{name}-{lead}.webp", CHANCE, 255 * chance * np.sqrt(there))
+
+
+def _flood(source: Path, file: Path, view: tuple) -> None:
+    row, col, height, width, scale = view
+    with rasterio.open(source) as f:
         cells = f.read(1, window=rasterio.windows.Window(col, row, width, height))
-    there = _share(cells != 255, scale)
-    total = _share(np.where(cells == 255, 0, cells / 100), scale)
-    chance = np.divide(total, there, out=np.zeros_like(total), where=there > 0)
-    # As strong as the Guess, and fainter where few of the pixel's Cells could be judged.
-    alpha = 255 * chance * np.sqrt(there)
-    _picture(data / name / "guess.webp", GUESS, alpha)
+    wet = _share(cells == FLOODED, scale)
+    # A pixel holds many Cells. Its strength says how much of it is under water.
+    _picture(file, FLOOD, np.where(wet > 0, 60 + 195 * np.sqrt(wet), 0))
+
+
+def _land(out: Path, file: Path, view: tuple) -> None:
+    """The ground: the sea and rivers, what radar can judge, and what it cannot."""
+    row, col, height, width, scale = view
+    window = rasterio.windows.Window(col, row, width, height)
+    maps = sorted((out / "flood_map").glob("*.tif"))[-6:]  # both Directions are among them
+    seen = np.zeros((height // scale, width // scale))
+    for source in maps:
+        with rasterio.open(source) as f:
+            cells = f.read(1, window=window)
+        seen = np.maximum(seen, _share(np.isin(cells, (DRY, FLOODED)), scale))
+        water = _share(cells == PERMANENT_WATER, scale)
+    with rasterio.open(out / "land" / "land_cover.tif") as f:
+        on_land = _share(~np.isin(f.read(1, window=window), (0, 80)), scale) > 0.5
+    base = np.where((seen > 0.5)[..., None], SEEN, LAND)
+    base = np.where((water > 0.4)[..., None] | ~on_land[..., None], WATER, base)
+    _picture(file, base, None)
 
 
 def _views(area: Area) -> dict:

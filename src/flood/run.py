@@ -34,6 +34,10 @@ FAR = 5_000  # metres: beyond this the exact distance to a river says little
 WHOLE = 0.95  # share of the Area a Pass must cover to be counted
 SMALLEST = 50  # Cells, half a hectare
 STEEP = 10  # degrees: hillsides cast radar shadows that look like water
+COARSE = 10  # Cells: how wet the ground looks is kept per 100 metres, as single Cells are grainy
+AROUND = 11  # of those squares, about a kilometre
+NO_SIGNAL = -32768
+SURROUNDINGS = 101  # Cells, about a kilometre
 
 
 @dataclass(frozen=True)
@@ -81,17 +85,22 @@ def run(area: Area, inputs: Inputs, day: date, out: Path, database: str) -> dict
     after, dry = images_for(inputs.images, day)
     inside = covered_by(area, inputs.places.districts)  # the rest is sea or a neighbour's land
     result = np.full(inside.shape, UNKNOWN, "uint8")
+    drops = np.full(inside.shape, NO_SIGNAL, "int16")
     seen = 0
     agreed = Counter()
     for block, place, trim, _ in area.blocks(MARGIN):
         if not inside[place].any():
             continue
-        found, visible = flood_map(block, inputs, day, after, dry)
+        found, visible, drop = flood_map(block, inputs, day, after, dry)
+        drops[place] = np.where(np.isnan(drop), NO_SIGNAL, np.clip(drop, -30, 30) * 10)[trim]
         found[trim][~inside[place]] = UNKNOWN
         result[place] = found[trim]
         seen += int((visible[trim] & inside[place]).sum())
         agreed.update(agreement(block, found, trim, inputs.reference[day]))
     raster.write(area, out / "flood_map" / f"{day}.tif", result, nodata=UNKNOWN)
+    raster.write(area, out / "signal" / f"{day}.tif", coarse_signal(drops), nodata=NO_SIGNAL)
+    del drops
+    raster.write(area, out / "nearby" / f"{day}.tif", flooded_nearby(result), nodata=UNKNOWN)
     names = {"dry": DRY, "flooded": FLOODED, "permanent_water": PERMANENT_WATER}
     cells = {name: int((result == value).sum()) for name, value in names.items()}
     cells["unknown"] = int(inside.sum()) - sum(cells.values())
@@ -142,17 +151,20 @@ def covered_by(area: Area, file: str, where: str = "true", touched: bool = False
     ).astype(bool)
 
 
-def flood_map(block: Area, inputs: Inputs, day: date, after, dry) -> tuple[np.ndarray, np.ndarray]:
-    """The Flood map of a block, and which of its Cells the satellite saw."""
+def flood_map(block: Area, inputs: Inputs, day: date, after, dry) -> tuple[np.ndarray, ...]:
+    """The Flood map of a block, which of its Cells the satellite saw, and how many dB stronger
+    than usual their VH signal is. Wet ground is weaker."""
     flooded = np.ones((block.height, block.width), bool)
     seen, judged = flooded.copy(), flooded.copy()
+    drop = {}
     for kind, low in LOW_SIGNAL.items():
         now = decibels(strength(block, after, day, kind))
         before = [strength(block, dry, d, kind) for d in sorted({i.day for i in dry})]
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)  # Cells no dry image covers
             usual = decibels(np.nanmedian(before, axis=0))
-        flooded &= (now < low) & (now - usual < CLEAR_DROP)
+        drop[kind] = now - usual
+        flooded &= (now < low) & (drop[kind] < CLEAR_DROP)
         seen &= ~np.isnan(now)
         judged &= ~np.isnan(now) & ~np.isnan(usual)
     flooded = without_specks(flooded)
@@ -163,32 +175,82 @@ def flood_map(block: Area, inputs: Inputs, day: date, after, dry) -> tuple[np.nd
     result[water_seen >= ALWAYS_WATER] = PERMANENT_WATER
     result[~judged] = UNKNOWN
     result[slope(raster.read(block, inputs.height)) > STEEP] = UNKNOWN
-    return result, seen
+    return result, seen, drop["vh"]
+
+
+def coarse_signal(drops: np.ndarray) -> np.ndarray:
+    """The mean of every 100 metre square, in tenths of a dB."""
+    there = drops != NO_SIGNAL
+    total, count = squares(np.where(there, drops, 0)), squares(there)
+    mean = np.full(total.shape, NO_SIGNAL, "int16")
+    np.floor_divide(total, count, out=mean, where=count > 0, casting="unsafe")
+    return spread(mean, drops.shape)
+
+
+def flooded_nearby(found: np.ndarray) -> np.ndarray:
+    """What percent of the judged ground within about half a kilometre is flooded."""
+    wet = squares(found == FLOODED).astype("float32")
+    judged = squares((found == FLOODED) | (found == DRY)).astype("float32")
+    wet, judged = (ndimage.uniform_filter(v, AROUND, mode="constant") for v in (wet, judged))
+    some = judged * AROUND**2 >= 0.5  # at least one judged Cell
+    percent = np.full(wet.shape, UNKNOWN, "uint8")
+    percent[some] = np.clip(np.round(100 * wet[some] / judged[some]), 0, 100)
+    return spread(percent, found.shape)
+
+
+def squares(values: np.ndarray) -> np.ndarray:
+    """Adds up every 100 metre square. The last ones may be cut off by the edge."""
+    rows, cols = (np.arange(0, n, COARSE) for n in values.shape)
+    by_row = np.add.reduceat(values, rows, axis=0, dtype="int32")
+    return np.add.reduceat(by_row, cols, axis=1)
+
+
+def spread(values: np.ndarray, shape: tuple) -> np.ndarray:
+    """Gives every Cell the value of its 100 metre square."""
+    return values.repeat(COARSE, axis=0).repeat(COARSE, axis=1)[: shape[0], : shape[1]]
 
 
 def land(area: Area, inputs: Inputs, out: Path) -> None:
-    """What the ground is like on the Area's Cells, for the Training dataset."""
-    in_river = covered_by(area, inputs.places.rivers, "class IN ('river', 'canal')", touched=True)
-    grids = {
-        "height": np.full((area.height, area.width), np.nan, "float32"),
-        "slope": np.full((area.height, area.width), np.nan, "float32"),
-        "river_metres": np.full((area.height, area.width), FAR, "float32"),
-        "land_cover": np.zeros((area.height, area.width), "uint8"),
-    }
+    """What the ground is like on the Area's Cells. Saved layer by layer, to fit in memory."""
+
+    def empty(value=np.nan, kind="float32"):
+        return np.full((area.height, area.width), value, kind)
+
+    def save(name: str, values: np.ndarray, nodata=float("nan")) -> None:
+        if values.dtype == "float32":
+            np.round(values, 1, out=values)  # finer than the sources are, and the files halve
+        raster.write(area, out / "land" / f"{name}.tif", values, nodata)
+
+    height, grids = empty(), {"slope": empty(), "above_surroundings": empty()}
+    cover = empty(0, "uint8")
     for block, place, trim, _ in area.blocks(MARGIN):
         ground = raster.read(block, inputs.height)
-        cover = raster.read(block, inputs.land_cover, Resampling.nearest)
-        grids["height"][place] = ground[trim]
+        height[place] = ground[trim]
         grids["slope"][place] = slope(ground)[trim]
-        grids["land_cover"][place] = np.nan_to_num(cover[trim])
+        even = np.nan_to_num(ground)
+        above = even - ndimage.uniform_filter(even, SURROUNDINGS)
+        grids["above_surroundings"][place] = above[trim]
+        found = raster.read(block, inputs.land_cover, Resampling.nearest)
+        cover[place] = np.nan_to_num(found[trim])
+    save("land_cover", cover, nodata=0)
+    save("height", height)
+    for name in list(grids):
+        save(name, grids.pop(name))
+    del cover
+
+    height = np.nan_to_num(height, copy=False)
+    in_river = covered_by(area, inputs.places.rivers, "class IN ('river', 'canal')", touched=True)
+    metres = empty(FAR)
+    above_river = height.copy()  # far from any river: above the sea
     for _, place, trim, around in area.blocks(FAR // CELL):
         if (river := in_river[around]).any():
-            metres = ndimage.distance_transform_edt(~river)[trim] * CELL
-            grids["river_metres"][place] = np.minimum(metres, FAR)
-    for name in list(grids):
-        values = grids.pop(name)
-        nodata = 0 if name == "land_cover" else float("nan")
-        raster.write(area, out / "land" / f"{name}.tif", values, nodata)
+            cells, nearest = ndimage.distance_transform_edt(~river, return_indices=True)
+            away = cells[trim] * CELL
+            metres[place] = np.minimum(away, FAR)
+            above = height[place] - height[around][tuple(nearest)][trim]
+            above_river[place] = np.where(away < FAR, above, height[place])
+    save("river_metres", metres)
+    save("above_river", above_river)
 
 
 def agreement(block: Area, ours: np.ndarray, trim: tuple, reference: Reference) -> dict[str, int]:

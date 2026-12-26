@@ -2,12 +2,12 @@
 
 import json
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from flood.season import monsoon_of
 
-VERSION = 1
+VERSION = 2
 CELLS_PER_HECTARE = 100
 
 
@@ -27,7 +27,8 @@ def check(results: dict) -> list[str]:
         problems.append("the matched cells are not those of the whole passes")
     if len({p["made_from"] for p in results["passes"]}) != len(days):
         problems.append("two passes claim to be made from the same images")
-    return problems + _dataset(results) + _model(results)
+    problems += _dataset(results) + _learned(results["learned"])
+    return problems + check_forecasts(results["forecasts"])
 
 
 def _pass(p: dict, results: dict) -> list[str]:
@@ -37,14 +38,7 @@ def _pass(p: dict, results: dict) -> list[str]:
         problems.append("its dry image is not from before the same monsoon")
     if p["partial"] != (p["covered"] < 0.95):
         problems.append("it is wrongly marked as whole or partial")
-    buildings = sum(d["buildings"] for d in p["districts"].values())
-    if buildings != p["recount"]["buildings"]:
-        problems.append(
-            f"PostGIS counted {buildings} buildings, DuckDB {p['recount']['buildings']}"
-        )
-    km = sum(d["road_km"] for d in p["districts"].values())
-    if abs(km - p["recount"]["road_km"]) > max(0.05, 0.001 * km):
-        problems.append(f"PostGIS measured {km:.2f} km of road, DuckDB {p['recount']['road_km']}")
+    problems += _counts(p)
     flooded = p["hectares"]["flooded"]
     by_district = sum(d["flooded_hectares"] for d in p["districts"].values())
     # Cells on a border are cut by it in one count and not in the other.
@@ -53,10 +47,25 @@ def _pass(p: dict, results: dict) -> list[str]:
             f"districts add up to {by_district:.0f} ha flooded, the map says {flooded:.0f}"
         )
     if (cells := results["cells"].get(p["day"])) and not p["partial"]:
-        if cells["flooded"] != round(flooded * CELLS_PER_HECTARE):
-            problems.append("the matched cells and the flood map disagree on what was flooded")
-        if cells["rows"] != round((flooded + p["hectares"]["dry"]) * CELLS_PER_HECTARE):
-            problems.append("some judged cells were lost or repeated when matching")
+        for kind in ("flooded", "dry"):
+            if cells[kind] != round(p["hectares"][kind] * CELLS_PER_HECTARE):
+                problems.append(f"the matched cells and the flood map disagree on what was {kind}")
+        if cells["map"] != p["made_from"]:
+            problems.append("its cells were matched with an older flood map")
+    return problems
+
+
+def _counts(p: dict) -> list[str]:
+    """Two engines must count the same buildings and roads."""
+    problems = []
+    buildings = sum(d["buildings"] for d in p["districts"].values())
+    if buildings != p["recount"]["buildings"]:
+        problems.append(
+            f"PostGIS counted {buildings} buildings, DuckDB {p['recount']['buildings']}"
+        )
+    km = sum(d["road_km"] for d in p["districts"].values())
+    if abs(km - p["recount"]["road_km"]) > max(0.05, 0.001 * km):
+        problems.append(f"PostGIS measured {km:.2f} km of road, DuckDB {p['recount']['road_km']}")
     return problems
 
 
@@ -65,28 +74,55 @@ def _dataset(results: dict) -> list[str]:
     current = {p["day"]: p["made_from"] for p in results["passes"] if not p["partial"]}
     if made["made_from"] != current:
         problems.append("the training dataset is older than the flood maps")
-    without = sorted(d for d, c in results["cells"].items() if c["without_rain"] == c["rows"])
-    if not set(without) <= set(made["days_without_rain"]):
-        problems.append("a pass without rainfall is not listed")
+    if sum(m["passes"] for m in made["monsoons"].values()) != len(current):
+        problems.append("a pass is missing from the training dataset")
     return problems
 
 
-def _model(results: dict) -> list[str]:
-    rows = {"train": 0, "test": 0}
-    for part in results["dataset"]["by_split"]:
-        rows[part["split"]] += part["rows"]
-    if not all(rows.values()):  # a run of a single Monsoon has nothing to test on
-        return []
-    if not (model := results["model"]):
-        return ["the model is missing"]
+def _learned(log: list[dict]) -> list[str]:
+    """No model may be compared on a Pass it learned from, or take over without reason."""
     problems = []
-    if (model["trained_on"], model["tested_on"]) != (rows["train"], rows["test"]):
-        problems.append("the model is older than the training dataset")
-    if model["model"]["auc"] <= 0.5:
-        problems.append("the model is no better than guessing")
-    latest = max(monsoon_of(date.fromisoformat(p["day"])) for p in results["passes"])
-    if monsoon_of(date.fromisoformat(model["guess"]["day"])) != latest:
-        problems.append("the guess is for a pass it learned from")
+    for entry in log:
+        in_use = entry["in_use"]
+        if (
+            entry["compared"]
+            and in_use["trained_until"]
+            and in_use["trained_until"] >= entry["day"]
+        ):
+            problems.append(f"{entry['day']}: the model in use had already seen this pass")
+        if entry["took_over"] and not entry["gain"] > 0:
+            problems.append(f"{entry['day']}: a model took over without being better")
+    return problems
+
+
+def check_forecasts(records: list[dict]) -> list[str]:
+    """Every Forecast must have been made from what was known on its issue day."""
+    problems = []
+    days = [r["issue_day"] for r in records]
+    if len(days) != len(set(days)):
+        problems.append("a forecast was made twice for one day")
+    for r in records:
+        problems += [f"forecast of {r['issue_day']}: {problem}" for problem in _forecast(r)]
+    return problems
+
+
+def _forecast(r: dict) -> list[str]:
+    problems, issue = [], r["issue_day"]  # days written this way can be compared as text
+    for what, day in {
+        "a pass": r["last_pass"],
+        "rain that fell": r["rain_until"],
+        "a model that learned": r["model"]["trained_until"],
+    }.items():
+        if day and day >= issue:
+            problems.append(f"it uses {what} on or after the issue day")
+    if r["rain_forecast"] == "live" and r["made_at"][:10] != issue:
+        problems.append("it was not made on its issue day")
+    if not 0 < r["model"]["limit"] < 1:
+        problems.append("its limit is not a chance")
+    for lead, its in r["leads"].items():
+        if its["day"] != str(date.fromisoformat(issue) + timedelta(int(lead))):
+            problems.append(f"lead {lead} is for the wrong day")
+        problems += _counts(its)
     return problems
 
 

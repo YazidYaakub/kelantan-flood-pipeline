@@ -16,6 +16,7 @@ dependencies = [
     "scikit-learn>=1.10.0",
     "scipy>=1.14",
     "shapely>=2.2.0",
+    "xgboost-cpu>=3",
 ]
 
 [dependency-groups]

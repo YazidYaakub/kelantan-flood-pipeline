@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [Daily check, Full run]
+    workflows: [Daily run, Full run]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -22,7 +22,6 @@ jobs:
     name: Check the results and build the page
     permissions:
       contents: read
-      actions: read # to see when the daily check last ran
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -36,8 +35,6 @@ jobs:
           PYTHONPATH=src python3 -m flood.checker results.json
           cp -r site _site
           tar -C _site -xzf page-data.tar.gz
-          gh run list --workflow daily-check.yml --status success --limit 1 --json updatedAt --jq '.[0] // {}' > _site/data/checked.json
-          cat _site/data/checked.json
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

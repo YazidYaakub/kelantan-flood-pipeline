@@ -1,7 +1,8 @@
-# Kelantan flood pipeline
+# Kelantan flood forecast pipeline
 
 [![CI](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml)
-[![See the floods](https://img.shields.io/badge/map-see_the_floods-257de0)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
+[![Daily run](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/daily-check.yml/badge.svg?branch=main)](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/daily-check.yml)
+[![Today's forecast](https://img.shields.io/badge/map-today's_forecast-257de0)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-555555)](LICENSE)
 
 ![Apache Spark](https://img.shields.io/badge/Apache%20Spark-E25A1C?logo=apachespark&logoColor=white)
@@ -9,33 +10,35 @@
 ![PostGIS](https://img.shields.io/badge/PostGIS-4169E1?logo=postgresql&logoColor=white)
 ![DuckDB](https://img.shields.io/badge/DuckDB-383838?logo=duckdb&logoColor=white)
 ![Dagster](https://img.shields.io/badge/Dagster-4F43DD)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?logo=scikitlearn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-1B6E8C)
 ![GeoParquet](https://img.shields.io/badge/GeoParquet-2E7D32)
 ![Cloud Optimized GeoTIFF](https://img.shields.io/badge/Cloud%20Optimized%20GeoTIFF-5C6BC0)
 ![Python 3.12](https://img.shields.io/badge/Python%203.12-3776AB?logo=python&logoColor=white)
 
-When Kelantan, Malaysia, floods, which buildings and roads does the water reach? This geospatial data engineering project answers that with remote sensing: radar images (SAR, synthetic aperture radar) from the Sentinel-1 satellites, which see through the cloud that covers the state for most of the monsoon. It has mapped three monsoons and is still following the third: a daily check maps every new satellite pass.
+Where is Kelantan, Malaysia, likely to be under water in the next three days, and which buildings and roads would the water reach? This geospatial data engineering project makes a new forecast every day and checks it against the next satellite pass.
 
-The project has two parts:
+It is built on remote sensing: radar images (SAR, synthetic aperture radar) from the Sentinel-1 satellites, which see through the cloud that covers the state for most of the monsoon.
 
-- **Data engineering**, most of the work. It uses eight public sources, turns each full satellite pass into a flood map, counts the buildings and roads the water reached, and matches every map cell of every pass with height, land cover, rivers and rain: over 200 million rows. It runs by itself, and a checker decides what is published.
-- **Machine learning**, what the data is for. The pipeline publishes a labelled training dataset. One simple model learns from the 2024 and 2025 monsoons and is tested on 2026, to show that the dataset is useful. It does not forecast floods.
+- **Data engineering**, most of the work. The pipeline turns every full satellite pass of ten monsoons into a flood map, counts the buildings and roads the water reached, and matches each map cell with what was known 1, 2 and 3 days before: height, rivers, past floods, the last pass, the rain that fell and the rain that was forecast. It runs by itself, and a checker decides what is published.
+- **Machine learning**, what the data is for. Random Forest and XGBoost are compared with simple rules, and the best one makes the daily forecast. It is trained again after every new pass, and the new model is used only if it does better.
 
-This is a demo project, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
+This is an experiment, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
 
-[![Each satellite pass moves through the pipeline, from radar images to flood map, counts, training dataset and checker, and its flood map appears below. On 29 November 2024 water covers 21,270 hectares and reaches 5,334 buildings.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
+[![Each satellite pass moves through the pipeline, from radar images to flood map, counts, training dataset, model and forecast, and its flood map appears below.](docs/replay.gif)](https://yazidyaakub.github.io/kelantan-flood-pipeline/)
 
-**[Open the map](https://yazidyaakub.github.io/kelantan-flood-pipeline/)** to pause it, pick a date, or see the whole state. The animation above is a recording of it. The times and counts are from the real run.
+**[See today's forecast](https://yazidyaakub.github.io/kelantan-flood-pipeline/)**, how good the earlier ones were, and the replay above. The times and counts in it are from the real run.
 
 ## Results
 
 As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub.github.io/kelantan-flood-pipeline/) always has the latest numbers.
 
+- **Scale:** 221 satellite passes over the whole state at 10 metres, from November to March of ten monsoons (2017 to 2026). Radar could judge 1.9 billion map cells.
 - **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
-- **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 16 dates that can be compared, this ranges from 66% to 94%. On most dates the pipeline also maps water that Copernicus does not.
-- **Scale:** 26 satellite passes over the whole state at 10 metres, matched with height, land cover, rivers and rain into 229 million rows.
-- **A dataset for machine learning:** 3.2 million labelled cells, half flooded and half dry. A simple model trained on it is right 75 times out of 100 on a monsoon it had never seen. [What that means](#what-the-machine-learning-result-means).
+- **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 73 dates that can be compared, this ranges from 56% to 98%. On most dates the pipeline also maps water that Copernicus does not.
+- **The forecast beats both simple rules**, but it is far from exact: it found about half of the flood, and two thirds of what it marked stayed dry. [How good it is](#how-good-the-forecast-is).
 
-**[Download the full dataset and flood maps](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is a fixed copy that never changes.
+**[Download the dataset, flood maps and models](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** Every forecast is also [kept as it was made](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/forecasts-2026). [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is the smaller, first version, which never changes.
 
 ## How it works
 
@@ -43,18 +46,20 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 flowchart TB
   radar[Radar images<br>Sentinel-1]
   ground[Ground<br>height, land cover, water,<br>buildings, roads, rivers]
-  rain[Daily rainfall<br>with a backup source]
+  rain[Rain<br>fallen, and forecast by ECMWF]
 
   subgraph de [Data engineering]
     maps[Flood map per pass<br>rasterio, GeoTIFF]
-    cells[Match every cell<br>Apache Sedona on Spark]
     reached[Buildings and roads reached<br>PostGIS, recounted in DuckDB]
+    cells[Match each cell with what was<br>known 1, 2 and 3 days before<br>Apache Sedona on Spark]
     dataset[(Training dataset<br>GeoParquet)]
   end
 
   subgraph ml [Machine learning]
-    train[Train a simple model<br>scikit-learn]
-    test[Test it on 2026<br>scikit-learn]
+    train[Train again after each pass<br>scikit-learn, XGBoost]
+    keep{Better than the<br>model in use?}
+    forecast[Forecast every day<br>1, 2 and 3 days ahead]
+    score[Score the saved forecasts]
   end
 
   checker{Checker}
@@ -68,13 +73,16 @@ flowchart TB
   maps e6@--> reached
   maps e7@--> cells
   cells e8@--> dataset
-  reached e9@--> checker
-  dataset e10@--> checker
-  dataset e11@-->|2024, 2025| train
-  dataset e12@-->|2026| test
-  train e13@--> test
-  test e14@--> checker
-  checker e15@-->|passes| live
+  dataset e9@--> train
+  train e10@--> keep
+  keep e11@-->|yes| forecast
+  cells e12@-->|today| forecast
+  maps e13@-->|next pass| score
+  forecast e14@--> score
+  forecast e15@--> checker
+  score e16@--> checker
+  reached e17@--> checker
+  checker e18@-->|passes| live
 
   e1@{ animation: fast }
   e2@{ animation: fast }
@@ -91,27 +99,31 @@ flowchart TB
   e13@{ animation: fast }
   e14@{ animation: fast }
   e15@{ animation: fast }
+  e16@{ animation: fast }
+  e17@{ animation: fast }
+  e18@{ animation: fast }
 
   classDef blue stroke:#257de0,stroke-width:2px
   classDef orange stroke:#d98a1f,stroke-width:2px
   class maps,cells,reached,dataset,checker,live blue
-  class train,test orange
+  class train,keep,forecast,score orange
   style de fill:none,stroke:#257de0
   style ml fill:none,stroke:#d98a1f
 ```
 
-The checker and publishing are data engineering too. Dagster runs the steps up to publishing, started by a daily check on GitHub Actions. The checker also refuses a model that is older than the dataset or no better than guessing.
+[Dagster](src/flood/schedule.py) runs these steps in order. The checker refuses counts on which the two engines disagree, a dataset made from an older flood map, and a forecast that used anything from its own day or later. A saved forecast that was changed stops the run when it is scored.
 
 ## Why these tools
 
 | Tool | Why it is here |
 |---|---|
-| **Apache Sedona on Spark** | Only for the one heavy step. The state is 151 million cells, and each has to be matched across 26 passes: almost 4 billion combinations before the hidden ground is dropped. Spark splits that into tiles instead of holding it all in memory |
+| **Apache Sedona on Spark** | Only for the one heavy step. The state is 151 million cells, and each has to be matched with its ground, its rain and up to 26 passes of a monsoon. Spark splits that into tiles instead of holding it all in memory. The rows for training and for the daily forecast come out of the same code, so they cannot drift apart |
 | **PostGIS** | Counts the buildings and roads near the water. Its spatial index finds the few that matter among all of them, so this needs no cluster |
 | **DuckDB** | Counts them again straight from the files, with no server. If two engines disagree, the results are not published |
-| **Dagster** | Knows the order of the steps and stops before publishing if the checker finds a problem |
+| **Dagster** | Knows the order of the steps, and maps only the passes that are new |
 | **GeoParquet and Cloud Optimized GeoTIFF** | Open formats, so anyone can use the results in QGIS, Python or a cloud warehouse without this code |
-| **GitHub Actions** | A new pass comes only every few days, so a free daily job is enough and no server sits idle |
+| **scikit-learn and XGBoost** | Models for tables, which train in minutes on a free machine. That makes training again after every pass possible |
+| **GitHub Actions** | One free job a day is enough, so no server sits idle |
 
 To cover a whole country, the first things to change would be where Spark runs (a cluster, not one machine) and where the results live (cloud storage, not a GitHub release).
 
@@ -128,52 +140,82 @@ A cell of 10 by 10 metres is mapped as flooded when open water would explain wha
 | An image arrives twice, or is corrected later | Uses the newest, and remakes only the maps that depend on it |
 | A pass covers only part of the state | Leaves it out of the counts and lists it |
 | Rainfall is published weeks late, and its server is sometimes busy | Keeps the days it has, fills the missing ones from a second source, and marks those rows |
-| Rain on the day of the pass would give the answer away | Counts only rain from before that day |
+| Anything from the day itself would give the answer away | Uses only what was known on the day the forecast is made |
+| Under trees and roofs radar can see some floods, but can never tell that it is dry | Leaves that ground out of training and forecasts, or a model would learn that it is always flooded |
 
-## What the machine learning result means
+## How good the forecast is
 
-The question for the model: **given a place and the rain before that day, was it under water when the satellite passed?** It sees the height, slope, land cover, distance to a river and recent rain. It does not see the radar image, which holds the answer.
+The question for the model: **given what is known today, how likely is this place to be under water 1, 2 or 3 days from now?** For each 10-metre cell it gets the height, slope, land cover, distance to and height above the nearest river, how often it flooded in earlier monsoons, what the last satellite pass saw there and nearby, the rain of the last 3 and 30 days, and the rain that is forecast.
 
-It learned from 2 million examples from the 2024 and 2025 monsoons. Then it was tested on 1.2 million examples from 2026, half flooded and half dry:
+Each model was trained on some monsoons and tested on a later one, for every monsoon from 2020 to 2025. The best was chosen on those. The 2026 monsoon played no part in the choice:
 
-| Who answers | Right answers out of 100 | AUC |
-|---|---|---|
-| Tossing a coin | 50 | 0.50 |
-| The rule "low ground floods" | 53 | 0.63 |
-| **The simple model** | **75** | **0.81** |
+| | Ranking score, 2020 to 2025 | Flood found | False alarms | Ranking score, 2026 |
+|---|---|---|---|---|
+| Rule: "same as the last pass" | 0.12 | 33% | 68% | 0.10 |
+| Rule: "where it flooded before" | 0.16 | 38% | 83% | 0.10 |
+| Logistic regression | 0.30 | 47% | 69% | 0.26 |
+| Random Forest (coarse) | 0.35 | 51% | 68% | 0.29 |
+| Random Forest (fine) | 0.36 | 49% | 65% | 0.29 |
+| XGBoost (deep) | 0.37 | 50% | 65% | 0.27 |
+| **XGBoost (shallow), chosen** | **0.37** | **51%** | **65%** | **0.24** |
 
-- **What it shows:** the dataset holds real information about where water goes, and a model can learn it. That is the purpose of the test.
-- **What it does not show:** that floods can be forecast. The model is wrong one time in four, and it also marks a lot of ground that stayed dry. It must not be used for warnings.
+- **Ranking score** (average precision): how well the places that flooded are at the top of the list. Pure luck gets 0.02 (0.01 in 2026) and 1 is perfect.
+- **Flood found** and **false alarms** go together: a lower limit finds more of the flood and marks more ground that stays dry.
 
-AUC is another way to score it: shown one flooded and one dry cell, how often the model ranks the flooded one higher. 0.81 means 81 times out of 100.
+- **What it shows:** the data holds real information about where water will be. The models rank flooded places about twice as well as the better rule.
+- **What it does not show:** that this can be trusted as a warning. On the earlier monsoons the chosen model found about half of the flood, and two thirds of what it marked stayed dry. On 2026 it found 33%, and 68% of what it marked stayed dry.
+- **The models are close to each other.** XGBoost was chosen with a very small lead, and on 2026 Random Forest did better. The choice was not changed afterwards, because then 2026 would no longer be a fair test.
+
+**Does the rain forecast flatter the scores?** Before February 2024 nobody kept what was forecast days ahead, so for those passes a forecast made closer to the day stands in. On the passes with the real forecasts, the chosen model scored 0.38 and found 47% of the flood. On the others it scored 0.37 and found 52%.
+
+**Do the stated chances hold?** Mostly, but in the middle they are too high. Of the places given a chance of about 25%, 22% flooded. Of those given about 55%, 44% did, and of those given about 86%, 82%.
+
+**2026 was scored twice.** The first time, the forecast counted far too many buildings. The cause was the ground under trees and roofs, which was in the training data only when it was flooded. It is now left out, and every model was trained and scored again. The figures here are from the second time.
+
+## When the model is trained again
+
+A forecast needs new rain every day, but a model can only learn when it sees where it really flooded. So the two run at different speeds:
+
+| When | What happens |
+|---|---|
+| **Every day** | New rain comes in, and the model in use makes a forecast for the next three days. It is saved and never changed |
+| **After each new satellite pass**, about every 6 days | 1. The forecasts that were saved for that day are scored<br>2. The model in use and the waiting model are compared on the new pass, which neither has seen<br>3. The waiting model takes over only if it was better on average over five passes with at least 100 hectares of flood<br>4. A new waiting model is trained on everything, the new pass included |
+
+More data does not always make a model better, which is why a new one has to prove it first. Every score and decision is on the web page, bad ones too. A pass that arrives late, after a newer one, is scored and learned from but decides nothing.
+
+**How the future is kept out:** a row for a pass holds only what was known when a forecast for that day would have been made. The flood history counts earlier monsoons only, and the rain ahead is what was forecast at the time, not what fell. For older passes that is the forecast from the evening before, a little older than the one the daily run gets. Before February 2024 the exact forecast was not archived, so the closest one that was kept stands in, and those rows are marked. That one was made closer to the day, so it is better than what was really known.
 
 ## How it is deployed
 
 Everything runs on GitHub, so there is no server to look after or pay for.
 
-1. **A schedule starts it.** Every day at 09:17 UTC, a [GitHub Actions job](.github/workflows/daily-check.yml) starts a fresh Linux machine, installs the pipeline and asks whether the satellite has passed since the last run. On most days it has not, and the job stops there.
-2. **A new pass is processed.** The job loads the earlier results, starts PostGIS in Docker, and Dagster maps only the new images. Spark then matches the cells, and the dataset and the model test are rebuilt. This takes about 40 minutes.
-3. **The checker decides.** If it finds a problem, nothing is published and the page keeps its last good results.
-4. **The results are stored** as files in a [GitHub release](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live). The next run starts from them, because the machine is deleted after every run.
-5. **The web page is rebuilt** by [another job](.github/workflows/pages.yml), which checks the results once more and puts them on GitHub Pages.
+1. **A schedule starts it.** Every day at 09:17 UTC, or somewhat later when GitHub is busy, a [GitHub Actions job](.github/workflows/daily-check.yml) starts a fresh Linux machine, installs the pipeline and loads what the last run saved.
+2. **A new pass is processed**, if there is one. Dagster maps only the new images, Spark matches the cells, and the models are scored, compared and trained as above.
+3. **The forecast is made** from the latest rain, on days without a pass too.
+4. **The checker decides.** If it finds a problem, nothing is published and the page keeps its last good results.
+5. **The results are stored** as files in [GitHub releases](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases). The next run starts from them, because the machine is deleted after every run.
+6. **The web page is rebuilt** by [another job](.github/workflows/pages.yml), which checks the results once more and puts them on GitHub Pages.
 
-Code changes go through a pull request, and cannot be merged until the [tests](.github/workflows/ci.yml) pass.
+The ten monsoons were mapped once, on 20 machines at the same time: see the [Full run](.github/workflows/full-run.yml). It is needed only when the rules change.
 
-The satellite covers all of Kelantan about every 6 days, so this is not live monitoring. The 2026 monsoon is followed to the end of March 2027; 2024 and 2025 cover November and December.
+Code changes go through a pull request, and cannot be merged until the [tests](.github/workflows/ci.yml) pass. The 2026 monsoon is followed to the end of March 2027.
 
 ## How it is checked
 
-- **Tests** run the whole pipeline on a small made-up flood where every answer is known.
+- **Tests** run the whole pipeline on small made-up floods where every answer is known.
 - **A second engine:** PostGIS counts the buildings and roads, and DuckDB counts them again from the files.
 - **An official map:** each flood map is compared with the one from the Copernicus [Global Flood Monitoring](https://global-flood.emergency.copernicus.eu/) service. Both start from the same satellite images, so this is a cross-check, not proof.
+- **Saved forecasts:** each one gets a fingerprint when it is made, and is scored only if it still matches.
 - **A checker** refuses to publish results when any of this does not add up.
 
 ## Limits
 
-- Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, most of it on the northern plain. Real flooding was larger than what is mapped here.
-- "Reached" means flood water was mapped within 20 metres. It is an estimate, and does not mean damaged.
-- Some wet rice fields are still mapped as flood, mostly before the main floods.
-- The satellite passes every 6 days or so. Floods that came and went in between are missed.
+- Radar cannot see through trees and roofs, and Kelantan is mostly forest: only about 6% of the state can be judged, most of it on the northern plain. Real flooding was larger than what is mapped here, and the forecast says nothing about that hidden ground.
+- The satellite passes every 6 days or so. Floods that came and went in between are missed, and most forecasts can never be checked.
+- Some wet rice fields are mapped as flood, most of all from late December to February. The model learns that too.
+- The count of buildings likely to be reached is often too low, because the forecast leaves out the ground between houses. For 20 December 2026 the model would have said 84, and the flood map shows 609.
+- "Reached" means water within 20 metres. It is an estimate, and does not mean damaged. For older monsoons, the buildings and roads are those of today.
+- The large flood of December 2014 is not included: there were too few radar images then.
 
 ## Try it
 
@@ -183,20 +225,13 @@ You need [uv](https://docs.astral.sh/uv/), Docker, and Java 17 or 21. No account
 make db test   # the whole pipeline on a made-up flood, about a minute
 ```
 
-With real data, for the area around Kota Bharu. This downloads a few gigabytes:
+With real data: flood maps for the area around Kota Bharu. This downloads a few gigabytes:
 
 ```sh
 uv run python -m flood places                     # buildings, roads, rivers, districts
 uv run python -m flood map kota-bharu 2024 north  # flood maps, one direction at a time
-uv run python -m flood map kota-bharu 2024 south
-uv run python -m flood land kota-bharu            # height, slope, distance to rivers
-uv run python -m flood cells kota-bharu
-uv run python -m flood finish kota-bharu
-uv run python -m flood page kota-bharu            # then open site/ with any web server
-make dagster                                      # or run the same steps from a browser
+make dagster                                      # or see and run every step from a browser
 ```
-
-The whole state runs on GitHub's free machines, in about two hours: see the [Full run](.github/workflows/full-run.yml) workflow. It is needed only when the rules change.
 
 ## Data
 
@@ -206,8 +241,8 @@ The whole state runs on GitHub's free machines, in about two hours: see the [Ful
 | [Copernicus GLO-30](https://planetarycomputer.microsoft.com/dataset/cop-dem-glo-30) | Height | Free with credit: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA |
 | [ESA WorldCover 2021](https://esa-worldcover.org/) | Land cover | CC BY 4.0 |
 | [JRC Global Surface Water](https://global-surface-water.appspot.com/) | Permanent water | Free with credit: EC JRC/Google |
-| [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3) | Rainfall | CC BY 4.0. Climate Hazards Center, UC Santa Barbara |
-| [Open-Meteo](https://open-meteo.com/) | Backup rainfall, and river flow simulated by Copernicus GloFAS | CC BY 4.0, free for non-commercial use |
+| [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3) | Rain that fell | CC BY 4.0. Climate Hazards Center, UC Santa Barbara |
+| [ECMWF](https://www.ecmwf.int/en/forecasts/datasets/open-data) through [Open-Meteo](https://open-meteo.com/) | Rain that is forecast, and a backup for rain that fell | CC BY 4.0, free for non-commercial use |
 | [Overture Maps](https://docs.overturemaps.org/attribution/) | Buildings, roads, rivers, districts | ODbL. © OpenStreetMap contributors, Overture Maps Foundation and others |
 | [Copernicus GFM](https://global-flood.emergency.copernicus.eu/) | Comparison only | Open with credit to the Copernicus Emergency Management Service |
 

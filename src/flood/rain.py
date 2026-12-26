@@ -43,7 +43,7 @@ def fetch(passes: list[date], folder: Path) -> list[date]:
         refused = e
         print(f"going on without the main rain server: {e}", flush=True)
     late = [d for d in days if not _has(d, folder)]
-    if refused and not _squares(folder):
+    if refused and not squares(folder):
         raise refused
     try:
         _fill(late, folder)
@@ -57,7 +57,7 @@ def _fetch_kind(kind: str, ending: str, days: list[date], folder: Path) -> None:
     better = list(KINDS.values())[: list(KINDS).index(kind) + 1]
     wanted = [d for d in days if not any(file_of(d, folder, e).exists() for e in better)]
     for year in sorted({d.year for d in wanted}):
-        listed = _open(f"{SOURCE}/{kind}/{year}/").decode()
+        listed = fetched(f"{SOURCE}/{kind}/{year}/").decode()
         files = {f[-14:-4]: f for f in re.findall(r'href="([^"]+\.tif)"', listed)}
         for day in (d for d in wanted if d.year == year):
             if name := files.get(f"{day:%Y.%m.%d}"):
@@ -75,7 +75,7 @@ def file_of(day: date, folder: Path, ending: str) -> Path:
     return folder / f"{day}{ending}"
 
 
-def _squares(folder: Path) -> list[tuple]:
+def squares(folder: Path) -> list[tuple]:
     """The squares of the CHIRPS map, from any day it was fetched for."""
     own = (f for f in sorted(folder.glob("*.parquet")) if not f.name.endswith(BACKUP))
     if not (file := next(own, None)):
@@ -102,11 +102,9 @@ def _save(source: str, day: date, file: Path) -> None:
     write(rows, file)
 
 
-def _fill(days: list[date], folder: Path) -> None:
-    """Gives each square of the CHIRPS map the backup rain of the nearest point."""
-    if not days:
-        return
-    squares = _squares(folder)
+def points(found: list[tuple]) -> tuple[str, list[int]]:
+    """The points to ask Open-Meteo for, as part of its address, and which is nearest to each
+    square of the CHIRPS map."""
     west, south, east, north = KELANTAN
     lon, lat = (
         axis.ravel()
@@ -118,17 +116,24 @@ def _fill(days: list[date], folder: Path) -> None:
         f"{name}={','.join(f'{v:.3f}' for v in values)}"
         for name, values in (("latitude", lat), ("longitude", lon))
     )
+    middle = [((w + e) / 2, (s + n) / 2) for w, s, e, n in found]
+    return places, [int(np.argmin((lon - x) ** 2 + (lat - y) ** 2)) for x, y in middle]
+
+
+def _fill(days: list[date], folder: Path) -> None:
+    """Gives each square of the CHIRPS map the backup rain of the nearest point."""
+    if not days:
+        return
+    places, nearest = points(found := squares(folder))
     when = f"start_date={min(days)}&end_date={max(days)}"
-    answers = json.loads(_open(f"{BACKUP_SOURCE}?{places}&daily=precipitation_sum&{when}"))
+    answers = json.loads(fetched(f"{BACKUP_SOURCE}?{places}&daily=precipitation_sum&{when}"))
     fell = [
         dict(zip(a["daily"]["time"], a["daily"]["precipitation_sum"], strict=True)) for a in answers
     ]
-    middle = [((w + e) / 2, (s + n) / 2) for w, s, e, n in squares]
-    nearest = [int(np.argmin((lon - x) ** 2 + (lat - y) ** 2)) for x, y in middle]
     for day in days:
         if all(point.get(str(day)) is not None for point in fell):
             rows = [
-                (day, *sq, float(fell[i][str(day)])) for sq, i in zip(squares, nearest, strict=True)
+                (day, *sq, float(fell[i][str(day)])) for sq, i in zip(found, nearest, strict=True)
             ]
             write(rows, file_of(day, folder, BACKUP))
 
@@ -145,7 +150,7 @@ def write(rows: list[tuple], file: Path) -> None:
     part.rename(file)
 
 
-def _open(url: str) -> bytes:
+def fetched(url: str) -> bytes:
     def ask() -> bytes:
         with urllib.request.urlopen(url, timeout=90) as response:
             return response.read()

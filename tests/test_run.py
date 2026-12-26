@@ -10,7 +10,7 @@ import planted
 import pytest
 import rasterio
 
-from flood import cells, checker, dataset, model, page, pipeline, results, river
+from flood import cells, checker, dataset, history, page, pipeline, results
 from flood.run import DRY, FLOODED, PERMANENT_WATER, UNKNOWN, land
 
 DATABASE = os.environ.get("DATABASE_URL", "postgresql://postgres:local-only@127.0.0.1:5434/flood")
@@ -131,19 +131,24 @@ def test_a_second_engine_counts_the_same(result):
 def rows(result, tmp_path_factory):
     folder = tmp_path_factory.mktemp("cells")
     summary, _, _, _ = result
-    places = planted.places(folder)
     out = summary["out"]
     land(planted.AREA, summary["inputs"], out)
-    counts = cells.build(planted.AREA, places, planted.rainfall(folder / "rain"), out)
-    file = f"{out}/cells/day=2024-11-29/*.parquet"
-    table = duckdb.sql(f"SELECT * FROM '{file}'").df()
-    return counts, table.set_index(["row", "col"])
+    history.before(planted.AREA, out, 2024)
+    rain = planted.rainfall(folder / "rain")
+    cells.PER_KIND = 100_000
+    made = cells.match(planted.AREA, planted.places(folder), rain, out, 2024)
+    cells.PER_KIND = 5_000
+    file = f"{out}/samples/day=2024-11-29/*.parquet"
+    table = duckdb.sql(f"SELECT * FROM '{file}' WHERE lead = 1").df()
+    return made, table.set_index(["row", "col"])
 
 
-def test_only_cells_that_could_be_judged_become_rows(result, rows):
+def test_only_cells_in_the_open_that_could_be_judged_become_rows(result, rows):
     _, found, _, _ = result
-    counts, table = rows
-    assert len(table) == np.isin(found, (DRY, FLOODED)).sum() == counts["2024-11-29"]
+    _, table = rows
+    found = found.copy()
+    found[planted.FLOODED_CLEARING] = UNKNOWN  # called forest, so it could never be judged dry
+    assert len(table) == np.isin(found, (DRY, FLOODED)).sum()
     assert table.flooded.sum() == (found == FLOODED).sum()
 
 
@@ -156,10 +161,10 @@ def test_each_cell_carries_facts_about_its_place(rows):
     assert table.loc[(40, 70)].district == "East"
 
 
-def test_rain_is_only_what_fell_before_the_pass(rows):
+def test_rain_is_only_what_fell_before_the_issue_day_on_that_side_of_the_border(rows):
     _, table = rows
     west, east = table.loc[(65, 20)], table.loc[(65, 75)]
-    assert (west.rain_3_days, west.rain_30_days) == (30, 31)
+    assert (west.rain_3_days, west.rain_30_days) == (20, 521)  # the 25th to the 27th
     assert (east.rain_3_days, east.rain_30_days) == (0, 0)
 
 
@@ -168,18 +173,12 @@ def test_rows_say_when_rain_came_from_the_backup_source(rows):
     assert table.backup_rain.all()
 
 
-def test_the_dataset_says_which_passes_used_backup_rain(result, rows):
-    summary, _, _, _ = result
-    made = dataset.build(planted.AREA, summary["out"], per_class=300)
-    assert made["days_with_backup_rain"] == ["2024-11-29"]
-
-
 def test_a_partial_pass_is_marked_and_gives_no_rows(result, rows):
     summary, _, _, _ = result
     passes = pipeline.summaries(summary["out"])
     assert [day for day, p in passes.items() if p["partial"]] == ["2024-12-04"]
-    counts, _ = rows
-    assert list(counts) == ["2024-11-29", "2024-12-05", "2025-01-10"]
+    made, _ = rows
+    assert made == ["2024-11-29", "2024-12-05", "2025-01-10"]
 
 
 def test_a_january_pass_belongs_to_the_monsoon_of_the_year_before(result):
@@ -233,58 +232,37 @@ def test_a_corrected_image_rebuilds_only_the_passes_that_use_it(result):
     assert pipeline.refresh(planted.AREA, corrected("dry-north-1"), out, DATABASE) == ["2024-12-04"]
 
 
-def test_the_dataset_is_balanced_versioned_and_split_by_year(result, rows):
+def test_the_dataset_has_a_version_that_changes_only_with_its_sources(result, rows):
     summary, _, _, _ = result
     out = summary["out"]
-    made = dataset.build(planted.AREA, out, per_class=300)
+    made = dataset.build(planted.AREA, out)
     table = duckdb.sql(f"SELECT * FROM '{out}/training_dataset.parquet'").df()
-    assert table.groupby("flooded").size().to_dict() == {False: 300, True: 300}
-    assert not table.duplicated(["day", "row", "col"]).any()
-    assert set(table.split) == {"train"}  # 2026 is kept for testing
-    assert "seen" not in table and "agreement" not in table
-    assert made["rows"] == 600
-    assert dataset.build(planted.AREA, out, per_class=300)["version"] == made["version"]
-
-
-def test_the_dataset_stays_balanced_when_floods_are_rare(result, rows):
-    summary, _, _, _ = result
-    # Far more is asked for than there is flooded ground: about 2,000 Cells.
-    made = dataset.build(planted.AREA, summary["out"], per_class=5_000)
-    flooded, dry = (
-        sum(part["rows"] for part in made["by_split"] if part["flooded"] is kind)
-        for kind in (True, False)
-    )
-    assert flooded == dry == pytest.approx(2_000, abs=20)
+    assert not table.duplicated(["day", "lead", "row", "col"]).any()
+    assert made["rows"] == len(table)
+    assert made["monsoons"]["2024"]["passes"] == 3
+    assert "value" not in table and "found" not in table
+    assert dataset.build(planted.AREA, out)["version"] == made["version"]
 
 
 def test_the_whole_run_passes_the_checker(result, rows):
     summary, _, _, _ = result
     out = summary["out"]
     pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
-    dataset.build(planted.AREA, out, per_class=300)
+    dataset.build(planted.AREA, out)
     assert checker.check(results.build(planted.AREA, out)) == []
 
 
-def test_the_page_shows_the_flood_the_river_and_the_guess(result, rows, monkeypatch, tmp_path):
+def test_the_page_shows_the_flood(result, rows, tmp_path):
     summary, _, _, _ = result
     out = summary["out"]
     pipeline.refresh(planted.AREA, summary["inputs"], out, DATABASE)
-    dataset.build(planted.AREA, out, per_class=300)
-    # The planted flood is in 2024 only. Here a part of it stands in for the unseen Monsoon.
-    sample = duckdb.sql(f"SELECT * FROM '{out}/training_dataset.parquet'").df()
-    sample["split"] = np.where(sample.index % 2, "train", "test")
-    duckdb.sql("SELECT * FROM sample").write_parquet(f"{out}/training_dataset.parquet")
-    monkeypatch.setattr(model, "TEST_MONSOON", 2024)
-    model.test(planted.AREA, out)
+    dataset.build(planted.AREA, out)
     results.build(planted.AREA, out)
-    flow = {"time": ["2024-11-29", "2024-11-30"], "river_discharge": [5120.4, None]}
-    monkeypatch.setattr(river, "_open", lambda url: json.dumps({"daily": flow}))
 
     page.build(planted.AREA, summary["inputs"].places, out, tmp_path)
 
     shown = json.loads((tmp_path / "data" / "results.json").read_text())
-    assert shown["peak"] == shown["model"]["guess"]["day"] == "2024-11-29"
-    assert shown["river"] == {"2024-11-29": 5120}
+    assert shown["peak"] == "2024-11-29"
 
     def picture(name):
         with rasterio.open(tmp_path / "data" / "north" / f"{name}.webp") as f:
@@ -298,5 +276,35 @@ def test_the_page_shows_the_flood_the_river_and_the_guess(result, rows, monkeypa
     assert strength[middle(planted.RIVER)] == 0
     red, _, blue = picture("land")[:3, *middle(planted.RIVER)]
     assert blue > red + 20  # drawn as water
-    guess = picture("guess")[3]
-    assert guess[middle(planted.FLOOD)] > guess[middle(planted.TREES)]
+
+
+def layer(out, name):
+    with rasterio.open(out / f"{name}.tif") as f:
+        return f.read(1)
+
+
+def test_a_pass_keeps_how_wet_the_ground_looked(result):
+    summary, _, _, _ = result
+    signal = layer(summary["out"], "signal/2024-11-29")
+    # From -14 dB to -26 dB. Both were planted, so 12 dB weaker, in tenths.
+    assert signal[45, 55] == pytest.approx(-120, abs=2)
+    assert signal[65, 25] == 0
+    assert signal[115, 5] == -32768  # no image there
+
+
+def test_a_pass_keeps_how_much_was_flooded_nearby(result):
+    summary, _, _, _ = result
+    nearby = layer(summary["out"], "nearby/2024-11-29")
+    assert nearby[45, 55] > nearby[100, 55] > 0
+    assert nearby[115, 55] == 0  # 600 metres away
+    assert not layer(summary["out"], "nearby/2024-12-05")[45, 55]
+
+
+def test_the_ground_is_measured_against_the_river_and_its_surroundings(result, rows):
+    summary, _, _, _ = result
+    out = summary["out"]
+    # The planted river runs along the foot of the hill, 5 metres up or less.
+    assert abs(layer(out, "land/above_river")[60, 50]) <= 5
+    assert layer(out, "land/above_river")[60, 117] == pytest.approx(85, abs=8)
+    assert layer(out, "land/above_surroundings")[60, 110] > 10
+    assert layer(out, "land/above_surroundings")[60, 90] < 0
