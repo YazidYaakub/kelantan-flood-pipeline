@@ -233,7 +233,7 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
         }
     count = np.bincount(levels.ravel(), minlength=UNCHECKED + HIGH + 1)
     names = {"low": LOW, "moderate": MODERATE, "high": HIGH}
-    return {
+    summary = {
         "chosen": choice["chosen"],
         "monsoons": choice["monsoons"],
         "passes": choice["passes"],
@@ -249,6 +249,23 @@ def draw(area: Area, places: Places, water: Path, out: Path, database: str) -> d
         },
         "stands": stands,
     }
+    (folder / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
+    return summary
+
+
+def record(out: Path) -> dict | None:
+    """Everything there is to say about the map. It is shown only if it passed its last test."""
+    file = out / "risk" / "summary.json"
+    if not file.exists():
+        return None
+    choice = json.loads((out / "risk" / "choice.json").read_text())
+    done = tests(out)
+    return json.loads(file.read_text()) | {
+        "tested": {name: found["ranking"] for name, found in choice["tested"].items()},
+        "leans_on": choice["leans_on"],
+        "tests": done,
+        "shown": bool(done) and done[-1]["passed"],
+    }
 
 
 def test(area: Area, places: Places, water: Path, out: Path, reference: Callable) -> dict | None:
@@ -258,8 +275,8 @@ def test(area: Area, places: Places, water: Path, out: Path, reference: Callable
     `reference` gives the Copernicus flood map of a day, and what it could not judge.
     """
     folder = out / "risk"
-    known = set(json.loads((folder / "choice.json").read_text())["monsoons"])
-    known |= {m for earlier in tests(out) for m in earlier["monsoons"]}
+    learned = json.loads((folder / "choice.json").read_text())["monsoons"]
+    known = set(learned) | {m for earlier in tests(out) for m in earlier["monsoons"]}
     days = [d for d in very_wet(out, water, places) if monsoon_of(d) not in known]
     if not days:
         return None
@@ -310,6 +327,7 @@ def test(area: Area, places: Places, water: Path, out: Path, reference: Callable
     monsoons = sorted({monsoon_of(d) for d in days})
     made = {
         "monsoons": monsoons,
+        "learned_from": learned,
         "passes": [str(d) for d in days],
         **scores(monsoons, "mapped"),
         "confirmed": scores(monsoons, "confirmed"),
