@@ -32,11 +32,10 @@ SEALED = (2019, 2022, 2025)
 LAST = 2025  # the last Monsoon that has ended
 PER_KIND = 10_000  # Cells of each Pass, flooded and dry
 
-LAND = "height slope river_metres above_river above_surroundings".split()
-SHAPE = "wetness curvature".split()
+SHAPE = "height slope above_river above_surroundings wetness curvature".split()  # see relief
 OPEN = (20, 30, 40, 60, 90, 100)  # land cover that radar can see: shrubs, grass, crops, bare, ...
 COVERS = [f"cover_{code}" for code in OPEN]
-FACTS = [*LAND, *SHAPE, "rain_week", *COVERS]
+FACTS = [*SHAPE, "river_metres", "rain_week", *COVERS]
 NO_COVER = [name for name in FACTS if name not in COVERS]
 RICE = 40  # cropland
 
@@ -251,7 +250,7 @@ def _checked(out: Path, days: list[date]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _layers(out: Path) -> dict[str, Path]:
-    land = {name: out / "land" / f"{name}.tif" for name in (*LAND, "land_cover")}
+    land = {name: out / "land" / f"{name}.tif" for name in ("river_metres", "land_cover")}
     return land | {name: out / "risk" / f"{name}.tif" for name in SHAPE}
 
 

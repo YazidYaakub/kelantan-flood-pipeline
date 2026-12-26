@@ -44,18 +44,11 @@ def make(folder: Path) -> tuple[Places, Path, Path]:
     away = abs(cols - RIVER)
     cover = np.full((SIZE, SIZE), 30, "uint8")
     cover[RICE], cover[FOREST] = 40, 10
-    ground = height()
-    layers = {
-        "height": ground,
-        "slope": np.full_like(ground, 2),
-        "river_metres": (away * 10).astype("float32"),
-        "above_river": (away * 0.4).astype("float32"),
-        "above_surroundings": (away * 0.4 - 10).astype("float32"),
-        "land_cover": cover,
-    }
+    layers = {"river_metres": (away * 10).astype("float32"), "land_cover": cover}
     for name, values in layers.items():
         write(out / "land" / f"{name}.tif", values)
-    relief.make(AREA, [write(folder / "height.tif", ground)], out, margin=0)
+    places = planted.places(folder)
+    relief.make(AREA, [write(folder / "height.tif", height())], places, out, margin=0)
 
     for day, (reach, _) in PASSES.items():
         found = (away < reach).astype("uint8")
@@ -84,4 +77,4 @@ def make(folder: Path) -> tuple[Places, Path, Path]:
                 rain.write(
                     [(before, *square, week / 7), (before, *east, 0), (before, *north, 0)], file
                 )
-    return planted.places(folder), water, out
+    return places, water, out

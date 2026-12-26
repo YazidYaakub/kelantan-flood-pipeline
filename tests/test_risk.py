@@ -55,6 +55,18 @@ def test_only_passes_after_a_very_wet_week_count_and_sealed_ones_are_named_apart
     assert open_[date(2020, 11, 20)] == pytest.approx(210)
 
 
+def test_heights_are_measured_against_the_river_and_the_land_around(made):
+    _, _, out = made
+    above = layer(out, "risk/above_river")
+    # The planted river runs south at 1,000 metres east, where the ground is 16 metres higher
+    # than at the bottom of the valley.
+    assert above[60, 98] == pytest.approx(0, abs=1.5)
+    assert above[60, 60] == pytest.approx(-16, abs=1.5)
+    around = layer(out, "risk/above_surroundings")
+    assert around[60, 60] < -5 < 5 < around[60, 5]
+    assert layer(out, "risk/slope")[60, 90] == pytest.approx(2.3, abs=0.2)
+
+
 @pytest.fixture(scope="module")
 def chosen(made):
     """Everything up to the choice, on a copy without the sealed maps: it must not miss them."""

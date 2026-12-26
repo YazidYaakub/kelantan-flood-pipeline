@@ -6,31 +6,68 @@ the map, because rivers bring water in from outside it.
 
 from pathlib import Path
 
+import duckdb
 import numpy as np
 import pyflwdir
 import rasterio
 from affine import Affine
+from rasterio import features
 from rasterio.enums import Resampling
 from rasterio.vrt import WarpedVRT
 from scipy import ndimage
+from shapely import wkb
 
 from flood import raster
 from flood.area import CELL, Area
+from flood.reached import Places
 
 SIDE = 30  # metres
+AROUND = 33  # squares, about a kilometre
+FAR = 5_000  # metres: beyond this the nearest river says little
 MARGIN = 30_000  # metres around the map
-EVEN_OUT = 3  # squares: the height data includes trees and roofs
-EVEN_OUT_BENDS = 9  # squares, 270 metres: bends are far more sensitive to them
+EVEN_OUT = 3  # squares: the even bare ground is known only roughly
+EVEN_OUT_BENDS = 9  # squares, 270 metres: bends are far more sensitive to that
 FLATTEST = 0.001  # metres up per metre: keeps the index finite
-NO_BEND = 0.005  # metres up per metre. On flatter ground a bend is only trees and roofs
+NO_BEND = 0.005  # metres up per metre. On flatter ground a bend is only noise
 SHARPEST = 5  # hundredths per metre. A sharper turn than every 20 metres is noise
 
 
-def make(area: Area, height: list[str], out: Path, margin: int = MARGIN) -> None:
-    ground, place = _ground(area, height, margin)
-    folder = out / "risk"
-    for name, values in (("wetness", wetness(ground, place)), ("curvature", curvature(ground))):
-        raster.write(area, folder / f"{name}.tif", _on_cells(area, values, place), float("nan"))
+def make(area: Area, bare: list[str], places: Places, out: Path, margin: int = MARGIN) -> None:
+    """`bare` holds heights without trees and buildings, or towns and forests look safe."""
+    ground, place = _ground(area, bare, margin)
+    river = _rivers(area, places, ground.shape, place)
+    layers = {
+        "height": lambda: ground,
+        "slope": lambda: np.degrees(np.arctan(_steepness(ground))),
+        "above_surroundings": lambda: above_surroundings(ground),
+        "above_river": lambda: above_river(ground, river),
+        "wetness": lambda: wetness(ground, place),
+        "curvature": lambda: curvature(ground),
+    }
+    unknown = np.isnan(ground)
+    nearest = ndimage.distance_transform_edt(unknown, return_distances=False, return_indices=True)
+    for name, work in layers.items():
+        # Gaps, as over water, take the nearest value.
+        values = work()[tuple(nearest)].astype("float32")
+        raster.write(area, out / "risk" / f"{name}.tif", _on_cells(area, values, place), np.nan)
+
+
+def above_surroundings(ground: np.ndarray) -> np.ndarray:
+    """Metres above the mean of the kilometre around."""
+    known = ~np.isnan(ground)
+    total, count = (
+        ndimage.uniform_filter(v.astype("float32"), AROUND) for v in (np.nan_to_num(ground), known)
+    )
+    return ground - total / np.maximum(count, 1 / AROUND**2)
+
+
+def above_river(ground: np.ndarray, river: np.ndarray) -> np.ndarray:
+    """Metres above the nearest river or canal. Far from any, metres above the sea."""
+    river = river & ~np.isnan(ground)
+    if not river.any():
+        return ground
+    away, nearest = ndimage.distance_transform_edt(~river, return_indices=True)
+    return np.where(away * SIDE < FAR, ground - ground[tuple(nearest)], ground)
 
 
 def wetness(ground: np.ndarray, place: Affine) -> np.ndarray:
@@ -39,8 +76,7 @@ def wetness(ground: np.ndarray, place: Affine) -> np.ndarray:
     filled = np.where(known, ground, -9999).astype("float32")
     flow = pyflwdir.from_dem(filled, nodata=-9999, transform=place, latlon=False)
     drains = flow.upstream_area(unit="m2")  # its own square included
-    down, across = np.gradient(_even(ground, EVEN_OUT), SIDE)
-    slope = np.maximum(np.hypot(down, across), FLATTEST)
+    slope = np.maximum(_steepness(ground), FLATTEST)
     index = np.log(np.maximum(drains, SIDE**2) / SIDE / slope)
     return np.where(known, index, np.nan).astype("float32")
 
@@ -57,6 +93,22 @@ def curvature(ground: np.ndarray) -> np.ndarray:
     flat = steep < NO_BEND**2
     turn = 100 * bend / np.where(flat, 1, steep) ** 1.5
     return np.where(flat, 0, np.clip(turn, -SHARPEST, SHARPEST)).astype("float32")
+
+
+def _steepness(ground: np.ndarray) -> np.ndarray:
+    down, across = np.gradient(_even(ground, EVEN_OUT), SIDE)
+    return np.hypot(down, across)
+
+
+def _rivers(area: Area, places: Places, shape: tuple, place: Affine) -> np.ndarray:
+    db = duckdb.connect()
+    db.execute("INSTALL spatial; LOAD spatial; SET geometry_always_xy = true")
+    lines = db.execute(
+        f"""SELECT ST_AsWKB(ST_Transform(geometry, 'OGC:CRS84', '{area.crs}'))
+        FROM read_parquet('{places.rivers}') WHERE class IN ('river', 'canal')"""
+    ).fetchall()
+    shapes = [wkb.loads(bytes(line)) for (line,) in lines]
+    return features.rasterize(shapes, shape, transform=place, all_touched=True).astype(bool)
 
 
 def _even(ground: np.ndarray, squares: int) -> np.ndarray:

@@ -30,6 +30,12 @@ MICROSOFT = f"{API}/stac/v1"
 COPERNICUS = "https://stac.eodc.eu/api/v1"  # the Global Flood Monitoring maps
 DIRECTIONS = {"ascending": "north", "descending": "south"}
 RADAR = "sentinel-1-rtc"
+# Heights of the bare ground, without trees and buildings (GEDTM30). One file for the world, of
+# which only the part that is needed is read.
+BARE_GROUND = (
+    "https://s3.opengeohub.org/global/dtm/v1.2/"
+    "gedtm_rf_m_30m_s_20060101_20151231_go_epsg.4326.3855_v1.2.tif"
+)
 
 
 class Store:
@@ -76,14 +82,6 @@ def ground(area: Area, folder: Path) -> Inputs:
         reference={},
         places=kept_places(folder),
     )
-
-
-def wider_height(area: Area, margin: int) -> list[str]:
-    """Addresses of the height data for the Area and the land around it. Nothing is fetched."""
-    more = margin // CELL
-    wide = area.part(-more, -more, area.height + 2 * more, area.width + 2 * more)
-    key = token("cop-dem-glo-30")
-    return [f"{i['assets']['data']['href']}?{key}" for i in search(wide, "cop-dem-glo-30")]
 
 
 def listed(area: Area, year: int, direction: str, places: Places) -> tuple[list[Image], list[str]]:
