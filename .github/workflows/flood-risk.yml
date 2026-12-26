@@ -45,14 +45,17 @@ jobs:
           df -h .
       - name: Test the present map on what it has not seen
         id: test
-        run: echo "tested=$(uv run python -m flood risk-test kelantan)" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          said=$(uv run python -m flood risk-test kelantan | tail -1)
+          echo "$said" # the monsoons it was tested on, if any
+          if [ "$said" != "made: []" ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Make the new map
-        if: inputs.rehearse || steps.test.outputs.tested != 'made: []'
+        if: inputs.rehearse || steps.test.outputs.new
         run: /usr/bin/time -v uv run python -m flood risk kelantan
       - run: uv run python -m flood finish kelantan
       - run: uv run python -m flood page kelantan
       - name: Publish
-        if: ${{ !inputs.rehearse && steps.test.outputs.tested != 'made: []' }}
+        if: ${{ !inputs.rehearse && steps.test.outputs.new }}
         run: |
           .github/publish.sh out/kelantan
           .github/publish-risk.sh out/kelantan
