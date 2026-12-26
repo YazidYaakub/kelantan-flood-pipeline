@@ -72,11 +72,16 @@ def make(folder: Path) -> tuple[Places, Path, Path]:
     middle = AREA.left + SIZE * 5, AREA.top - SIZE * 5
     (lon,), (lat,) = transform(AREA.crs, "EPSG:4326", *([v] for v in middle))
     square = lon - 0.05, lat - 0.05, lon + 0.05, lat + 0.05
+    # Two dry neighbours, and between them one with no value, as at sea.
+    east = square[0] + 0.1, square[1], square[2] + 0.1, square[3]
+    north = square[0], square[1] + 0.1, square[2], square[3] + 0.1
     water.mkdir()
     for day, (_, week) in PASSES.items():
         for n in range(1, 8):
             before = day - timedelta(n)
             file = rain.file_of(before, water, ".final.parquet")
             if not file.exists():
-                rain.write([(before, *square, week / 7)], file)
+                rain.write(
+                    [(before, *square, week / 7), (before, *east, 0), (before, *north, 0)], file
+                )
     return planted.places(folder), water, out

@@ -299,7 +299,9 @@ def _week(water: Path, day: date) -> np.ndarray:
     for (w, s), mm in rain.week_by_square(day, water).items():
         grid[round((s - south[0]) / size), round((w - west[0]) / size)] = mm
     if np.isnan(grid).any():
-        nearest = ndimage.distance_transform_edt(np.isnan(grid), False, True)
+        nearest = ndimage.distance_transform_edt(
+            np.isnan(grid), return_distances=False, return_indices=True
+        )
         grid = grid[tuple(nearest)]
     return grid.ravel()
 
