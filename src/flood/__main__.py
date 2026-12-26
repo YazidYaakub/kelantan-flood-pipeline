@@ -190,12 +190,10 @@ def make_forecast(area: str, issue: date | None = None) -> bool:
     """False if there is no Forecast: made before, outside the Monsoon, or no forecast rain."""
     from flood import forecast, models
     from flood.catalogue import kept_places
-    from flood.rain_ahead import LEADS
-    from flood.season import has_forecast
 
     out = OUT / area
     issue = issue or datetime.now(UTC).date()
-    if not has_forecast(issue, max(LEADS)):
+    if not forecast.has_forecast(issue):
         print(f"{issue} or a day after it is outside the monsoon")
         return False
     fetch_rain(area, [issue])

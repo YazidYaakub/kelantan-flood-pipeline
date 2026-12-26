@@ -2,7 +2,8 @@ from datetime import date
 
 import pytest
 
-from flood.season import has_forecast, monsoon_of, span
+from flood.forecast import has_forecast
+from flood.season import monsoon_of, span
 
 
 @pytest.mark.parametrize("year", [2017, 2024, 2025, 2026])
@@ -18,7 +19,7 @@ def test_a_february_flood_belongs_to_the_monsoon_that_began_the_year_before():
 
 
 def test_forecasts_stop_when_their_last_day_would_be_after_the_monsoon():
-    assert has_forecast(date(2026, 11, 1), 3)
-    assert has_forecast(date(2027, 3, 28), 3)
-    assert not has_forecast(date(2027, 3, 29), 3)
-    assert not has_forecast(date(2026, 10, 31), 3)
+    assert has_forecast(date(2026, 11, 1))
+    assert has_forecast(date(2027, 3, 28))
+    assert not has_forecast(date(2027, 3, 29))
+    assert not has_forecast(date(2026, 10, 31))

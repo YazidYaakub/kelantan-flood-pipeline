@@ -12,10 +12,8 @@ from rasterio.io import MemoryFile
 
 from flood import forecast, learn, models
 from flood.area import CELL, Area
-from flood.rain_ahead import LEADS
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
-from flood.season import has_forecast
 
 CHANCE = (255, 176, 59)
 LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
@@ -93,7 +91,7 @@ def _missed(out: Path) -> list[str]:
         return []
     first, last = (date.fromisoformat(d) for d in (made[0], made[-1]))
     days = (first + timedelta(n) for n in range((last - first).days))
-    return [str(d) for d in days if str(d) not in made and has_forecast(d, max(LEADS))]
+    return [str(d) for d in days if str(d) not in made and forecast.has_forecast(d)]
 
 
 def _record(out: Path, data: Path, views: dict) -> list[dict]:

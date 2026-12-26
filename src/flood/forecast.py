@@ -19,9 +19,16 @@ from flood.area import Area
 from flood.known import KNOWN
 from flood.rain_ahead import LEADS
 from flood.reached import Places, reached
+from flood.season import monsoon_of, span
 
 NO_CHANCE = 255  # radar cannot judge this Cell, or not when it is dry, so nothing can be learned
 BATCH = 1_000  # of DuckDB's own chunks: about two million rows
+
+
+def has_forecast(issue: date) -> bool:
+    """Whether every day a Forecast made on this day speaks of is in its Monsoon."""
+    first, last = span(monsoon_of(issue))
+    return first <= issue <= last - timedelta(max(LEADS))
 
 
 def make(

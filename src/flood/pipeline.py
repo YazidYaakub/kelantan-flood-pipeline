@@ -12,7 +12,8 @@ from flood.area import Area
 from flood.run import Image, Inputs, images_for
 from flood.season import DRY_SEASON
 
-RULES = (mapping, raster, reached, season)  # a change to these files means every map is out of date
+# Any change to these files, even one that changes no map, means every map is made again.
+RULES = (mapping, raster, reached, season)
 
 
 def refresh(area: Area, inputs: Inputs, out: Path, database: str) -> list[str]:
