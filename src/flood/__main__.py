@@ -12,6 +12,8 @@ python -m flood choose AREA                   compare the models on earlier Mons
 python -m flood look-back AREA                what the model would have said in 2026
 python -m flood learn AREA                    score, compare and train again after new Passes
 python -m flood forecast AREA [DAY]           the Forecast of today, or of another issue day
+python -m flood risk AREA                     the flood risk map, for a very wet week
+python -m flood risk-test AREA                score it on Monsoons it never saw, each only once
 python -m flood finish AREA                   the results and their check
 python -m flood wanted AREA                   which saved Forecasts the daily run needs
 python -m flood page AREA                     pictures and numbers for the web page
@@ -105,7 +107,8 @@ def fetch_rain(area: str, also: list[date] = ()) -> None:
 
     known = cells.whole_passes(OUT / area)
     issues = sorted({t.issue for t in cells.targets(known, known)} | set(also))
-    for day in rain.fetch(issues, DATA / "rain"):
+    # The day before a Pass is no issue day's past, but belongs to the week before the Pass.
+    for day in rain.fetch(sorted({*issues, *known}), DATA / "rain"):
         print(f"no rain from the main source for {day}")
     for day in rain_ahead.fetch(issues, DATA / "rain"):
         print(f"no forecast rain for {day}")
@@ -209,6 +212,27 @@ def make_forecast(area: str, issue: date | None = None) -> bool:
     return made is not None
 
 
+def make_risk(area: str) -> None:
+    from flood import relief, risk
+    from flood.catalogue import BARE_GROUND, kept_places
+
+    where, places, out = AREAS[area], kept_places(DATA), OUT / area
+    relief.make(where, [BARE_GROUND], places, out)
+    risk.learn(where, places, DATA / "rain", out)
+    risk.draw(where, places, DATA / "rain", out, DATABASE)
+
+
+def test_risk(area: str) -> list[int]:
+    from functools import partial
+
+    from flood import risk
+    from flood.catalogue import kept_places, official_grids
+
+    official = partial(official_grids, AREAS[area], DATA)
+    done = risk.test(AREAS[area], kept_places(DATA), DATA / "rain", OUT / area, official)
+    return done["monsoons"] if done else []
+
+
 def page(area: str) -> None:
     from flood import page
     from flood.catalogue import kept_places
@@ -240,6 +264,8 @@ if __name__ == "__main__":
         "choose",
         "look-back",
         "learn",
+        "risk",
+        "risk-test",
         "page",
     ):
         steps.add_parser(name).add_argument("area", choices=AREAS)
@@ -265,6 +291,8 @@ if __name__ == "__main__":
             "choose": choose_model,
             "look-back": look_back,
             "learn": learn_from_new,
+            "risk": make_risk,
+            "risk-test": test_risk,
             "page": page,
         }[step]
         if (made := run(**args)) is not None:

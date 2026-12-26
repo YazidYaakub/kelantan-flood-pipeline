@@ -63,6 +63,48 @@
     </div>
   </section>
 
+  <section id="risk" hidden>
+    <h2>Flood risk map (experimental)</h2>
+    <p>Which places are likely to be under water <strong>when a very wet week comes</strong>, with at least 150 mm of rain over the state? This map gives places, not dates. It is not official and not a reason to feel safe: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
+    <div class="split" id="risk-map">
+      <div class="map">
+        <div class="picture"><img class="ground" alt=""><img id="fields" class="over" alt="" hidden><img id="levels" class="over" alt="Map of flood risk"><svg class="borders" aria-hidden="true"></svg></div>
+        <ul class="key">
+          <li><i class="high"></i>High risk <i class="high faint"></i>estimate</li>
+          <li><i class="moderate"></i>Moderate risk <i class="moderate faint"></i>estimate</li>
+          <li><i class="seen"></i>Low risk, where radar can check</li>
+          <li><i class="hidden-land"></i>Not known: hidden by trees or buildings</li>
+          <li id="fields-key" hidden><i class="fields"></i>Rice fields and other crops</li>
+        </ul>
+      </div>
+      <div class="side">
+        <dl id="risk-counts" class="counters"></dl>
+        <h3>Buildings at high or moderate risk, by district</h3>
+        <ol id="risk-districts" class="districts"></ol>
+        <p id="risk-counted" class="note"></p>
+        <div class="controls">
+          <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
+          <label class="tick"><input id="show-fields" type="checkbox"> Mark rice fields and other crops</label>
+        </div>
+        <p id="risk-rice" class="note"></p>
+        <p class="note">Download: <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-map.tif">the map</a> (GeoTIFF), <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-by-district.csv">the counts</a> (CSV).</p>
+      </div>
+    </div>
+    <details>
+      <summary>Every district</summary>
+      <p><strong>A low number does not mean safe.</strong> Kuala Krai, Jeli and Gua Musang are mostly forest, where radar sees almost nothing, so nearly all of their ground is "not known".</p>
+      <div class="scroll"><table id="risk-table"><thead><tr><th>District</th><th class="n">Buildings, high</th><th class="n">On checked ground</th><th class="n">Buildings, high or moderate</th><th class="n">On checked ground</th><th class="n">Road, high or moderate (km)</th></tr></thead><tbody></tbody></table></div>
+    </details>
+  </section>
+
+  <section id="risk-test" hidden>
+    <h3>How was the risk map tested?</h3>
+    <p id="risk-says"></p>
+    <div class="scroll"><table id="risk-scores"><thead><tr><th>Ranking score</th><th class="n">While choosing</th><th class="n">Final test</th></tr></thead><tbody></tbody></table></div>
+    <p id="risk-note" class="note"></p>
+    <p id="risk-honest"></p>
+  </section>
+
   <section id="replay" aria-label="Replay of the pipeline and its flood maps">
     <h2>How the pipeline works</h2>
     <dl id="about">
@@ -148,7 +190,7 @@
   </div>
 
   <footer>
-    <p>Contains modified Copernicus Sentinel data and Copernicus Emergency Management Service information. Land cover © ESA WorldCover. Permanent water: EC JRC/Google. Rainfall: Climate Hazards Center, UC Santa Barbara, and <a href="https://open-meteo.com/">Open-Meteo.com</a>. Forecast rain: ECMWF through Open-Meteo.com. Buildings, roads and districts © OpenStreetMap contributors, Overture Maps Foundation. <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline#data">All sources and licences</a>.</p>
+    <p>Contains modified Copernicus Sentinel data and Copernicus Emergency Management Service information. Land cover © ESA WorldCover. Bare ground heights: GEDTM30, OpenLandMap. Permanent water: EC JRC/Google. Rainfall: Climate Hazards Center, UC Santa Barbara, and <a href="https://open-meteo.com/">Open-Meteo.com</a>. Forecast rain: ECMWF through Open-Meteo.com. Buildings, roads and districts © OpenStreetMap contributors, Overture Maps Foundation. <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline#data">All sources and licences</a>.</p>
   </footer>
 </main>
 <script src="page.js"></script>

@@ -10,12 +10,13 @@ import numpy as np
 import rasterio
 from rasterio.io import MemoryFile
 
-from flood import forecast, learn, models, rain
+from flood import forecast, learn, models, rain, risk
 from flood.area import CELL, Area
 from flood.reached import Places
 from flood.run import DRY, FLOODED, PERMANENT_WATER
 
 CHANCE = (255, 176, 59)
+HIGH, MODERATE, FIELDS = (232, 72, 72), (245, 183, 66), (120, 200, 120)
 LAND, SEEN, WATER = (22, 27, 31), (48, 58, 64), (17, 42, 62)
 FLOOD = (64, 178, 255)
 
@@ -54,6 +55,7 @@ def build(area: Area, places: Places, fell: Path, out: Path, site: Path) -> None
         "record": _record(out, data, views),
         "model": _model(out),
         "look_back": _look_back(out, data, views),
+        "risk": _risk(out, data, views, results.get("risk")),
     }
     (data / "results.json").write_text(json.dumps(page, separators=(",", ":")) + "\n")
 
@@ -137,6 +139,32 @@ def _look_back(out: Path, data: Path, views: dict) -> dict | None:
     return scored
 
 
+def _risk(out: Path, data: Path, views: dict, found: dict | None) -> dict | None:
+    if found and found["shown"]:
+        for name, view in views.items():
+            _levels(out, data / name, view)
+    return found and {k: v for k, v in found.items() if k != "passes"}
+
+
+def _levels(out: Path, folder: Path, view: tuple) -> None:
+    """High and Moderate risk, fainter where it is only an estimate, and where the crops are."""
+    row, col, height, width, scale = view
+    window = rasterio.windows.Window(col, row, width, height)
+    with rasterio.open(out / "risk" / "levels.tif") as f:
+        levels = f.read(1, window=window)
+    with rasterio.open(out / "land" / "land_cover.tif") as f:
+        fields = _share((f.read(1, window=window) == risk.RICE) & (levels > 0), scale)
+    colour, strength = np.zeros((*fields.shape, 3)), np.zeros(fields.shape)
+    for level, its in ((risk.HIGH, HIGH), (risk.MODERATE, MODERATE)):
+        for added, strong in ((0, 1), (risk.UNCHECKED, 0.5)):
+            share = _share(levels == level + added, scale) * strong
+            colour += share[..., None] * np.array(its)
+            strength += share
+    colour /= np.maximum(strength, 1e-6)[..., None]
+    _picture(folder / "risk.webp", np.moveaxis(colour, -1, 0), 255 * np.sqrt(strength))
+    _picture(folder / "fields.webp", FIELDS, 110 * np.sqrt(fields))
+
+
 def _chances(folder: Path, data: Path, views: dict, name: str, leads) -> None:
     """How likely flooding is, as strong as the chance."""
     for view, (row, col, height, width, scale) in views.items():
@@ -196,7 +224,10 @@ def _picture(file: Path, colour, alpha: np.ndarray | None) -> None:
         bands = np.moveaxis(np.asarray(colour, "uint8"), -1, 0)
     else:
         bands = np.stack(
-            [*(np.full(alpha.shape, c, "uint8") for c in colour), alpha.astype("uint8")]
+            [
+                *(np.broadcast_to(np.asarray(c, "uint8"), alpha.shape) for c in colour),
+                alpha.astype("uint8"),
+            ]
         )
     profile = {"width": bands.shape[2], "height": bands.shape[1], "count": len(bands)}
     with MemoryFile() as memory:

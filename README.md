@@ -21,7 +21,7 @@ Where is Kelantan, Malaysia, likely to be under water in the next three days, an
 It is built on remote sensing: radar images (SAR, synthetic aperture radar) from the Sentinel-1 satellites, which see through the cloud that covers the state for most of the monsoon.
 
 - **Data engineering**, most of the work. The pipeline turns every full satellite pass of ten monsoons into a flood map, counts the buildings and roads the water reached, and matches each map cell with what was known 1, 2 and 3 days before: height, rivers, past floods, the last pass, the rain that fell and the rain that was forecast. It runs by itself, and a checker decides what is published.
-- **Machine learning**, what the data is for. Random Forest and XGBoost are compared with simple rules, and the best one makes the daily forecast. It is trained again after every new pass, and the new model is used only if it does better.
+- **Machine learning**, what the data is for. Random Forest and XGBoost are compared with simple rules, for two questions: where will water be in the next three days, and which places are [at risk](#the-flood-risk-map) when a very wet week comes? The best model makes the daily forecast. It is trained again after every new pass, and the new model is used only if it does better.
 
 This is an experiment, not a flood warning service. For warnings, see [Public InfoBanjir](https://publicinfobanjir.water.gov.my/).
 
@@ -37,6 +37,8 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 - **The largest flood**, on 29 November 2024: 21,270 hectares under water, reaching 5,334 buildings and 509 km of road.
 - **Against the official map** of that day: the pipeline found 87% of the flood that Copernicus mapped, on ground both can judge. Over the 73 dates that can be compared, this ranges from 56% to 98%. On most dates the pipeline also maps water that Copernicus does not, and part of that is farm water, not flood: see [flood or farm water](#flood-or-farm-water).
 - **The forecast beats both simple rules**, but it is far from exact: it found about half of the flood, and two thirds of what it marked stayed dry. [How good it is](#how-good-the-forecast-is).
+
+- **The flood risk map** was tested once on three monsoons it had never seen: high and moderate risk covered 30% of the ground and held 83% of the flooded area. [How it was tested, and what beats it](#the-flood-risk-map).
 
 **[Download the dataset, flood maps and models](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live).** Every forecast is also [kept as it was made](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/forecasts-2026). [Dataset v1](https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/dataset-v1) is the smaller, first version, which never changes.
 
@@ -183,6 +185,29 @@ Each model was trained on some monsoons and tested on a later one, for every mon
 
 **2026 was scored twice.** The first time, the forecast counted far too many buildings. The cause was the ground under trees and roofs, which was in the training data only when it was flooded. It is now left out, and every model was trained and scored again. The figures here are from the second time.
 
+## The flood risk map
+
+The forecast is about days. This map is about places: **where is water likely to stand when a very wet week comes**, with at least 150 mm of rain over the state? It learns only from the 22 satellite passes that followed such weeks, because after drier ones much more of the mapped water is farm water.
+
+The model gets the shape of the land (height, slope, curvature, wetness index, height above the river and above the land around), the distance to rivers, the land cover and that week's rain. It is not told where it flooded before.
+
+The model was chosen by leaving out one whole monsoon at a time. Then the finished map was tested **once** on 2019, 2022 and 2025, which had been kept sealed:
+
+| | Needed | Got |
+|---|---|---|
+| Flooded area on high and moderate risk ground, which is 30% of the ground | 70% | **83%** |
+| Ranking score, against the rule "lower land floods first" | above 0.13 | **0.21** |
+
+What you should know before you trust it:
+
+- **A simple rule does better where there is a record.** "Where it flooded before" scored 0.30 in the same test. Beating it was the first pass mark. The model lost to it while it was being chosen (0.23 against 0.33), and the mark was changed then, before the sealed monsoons were opened. The model was kept because that rule knows nothing about the 94% of the state where radar cannot see past floods.
+- **On that hidden ground it only estimates**, and nothing can check it. Close to fields that often flood it called such ground low risk far too often. So there the map shows only high and moderate, and calls the rest not known, never low.
+- **99% of the high risk ground that radar can check is cropland**, mostly rice. It does flood, but some of the water it learned from was farm water. Counting only water that Copernicus also calls flood, the map scores 0.14 and the rule "lower land floods first" 0.12.
+- **Three sealed monsoons are few**, ten passes in all, and they had been used before to choose the model of the daily forecast.
+- **The height data mattered.** The first version used heights that include trees and roofs, and nearly every town came out safe. The map now uses heights of the bare ground.
+
+It is remade once a year, after the monsoon ends, by [its own job](.github/workflows/flood-risk.yml). That job first tests the old map on the monsoon it has not seen. If a map fails, it is not shown, and its scores still are.
+
 ## When the model is trained again
 
 A forecast needs new rain every day, but a model can only learn when it sees where it really flooded. So the two run at different speeds:
@@ -250,6 +275,7 @@ make dagster                                      # or see and run every step fr
 |---|---|---|
 | [Sentinel-1 RTC](https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc) | Radar images | CC BY 4.0. Contains modified Copernicus Sentinel data |
 | [Copernicus GLO-30](https://planetarycomputer.microsoft.com/dataset/cop-dem-glo-30) | Height | Free with credit: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA |
+| [GEDTM30](https://doi.org/10.5281/zenodo.14900181) | Height of the bare ground, for the flood risk map | CC BY 4.0. Ho and Hengl, OpenLandMap |
 | [ESA WorldCover 2021](https://esa-worldcover.org/) | Land cover | CC BY 4.0 |
 | [JRC Global Surface Water](https://global-surface-water.appspot.com/) | Permanent water | Free with credit: EC JRC/Google |
 | [CHIRPS v3](https://www.chc.ucsb.edu/data/chirps3) | Rain that fell | CC BY 4.0. Climate Hazards Center, UC Santa Barbara |

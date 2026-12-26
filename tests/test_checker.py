@@ -141,5 +141,54 @@ def test_a_forecast_that_saw_the_future_is_refused(change, says):
     assert any(says in problem for problem in checker.check_forecasts([record]))
 
 
+STANDS = {"districts": {"A": dict(DISTRICT)}, "recount": {"buildings": 10, "road_km": 4.0}}
+RISK = {
+    "shown": True,
+    "hectares": {"checked": {"low": 700.0, "moderate": 200.0, "high": 100.0}},
+    "stands": {"high": {"checked": copy.deepcopy(STANDS), "all": copy.deepcopy(STANDS)}},
+    "tests": [
+        {
+            "learned_from": [2017, 2018],
+            "monsoons": [2019],
+            "marks": {
+                "ranking": {"got": 0.3, "needed": 0.2},
+                "caught": {"got": 0.8, "needed": 0.7},
+            },
+            "passed": True,
+        }
+    ],
+}
+
+
+def test_a_tested_risk_map_passes_and_none_is_needed():
+    assert checker.check_risk(RISK) == []
+    assert checker.check_risk(None) == []
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    [
+        (spoil(["tests"], []), "never tested"),
+        (spoil(["tests", 0, "learned_from"], [2018, 2019]), "which it learned from"),
+        (spoil(["tests", 0, "marks", "caught", "got"], 0.6), "does not follow"),
+        (spoil(["tests", 0, "marks", "ranking", "got"], 0.2), "does not follow"),
+        (spoil(["tests", 0, "passed"], False), "although it failed"),
+        (spoil(["hectares", "checked", "high"], 150.0), "not 10%"),
+        (spoil(["stands", "high", "all", "recount", "buildings"], 11), "DuckDB 11"),
+        (
+            spoil(
+                ["stands", "high", "all"],
+                {"districts": {}, "recount": {"buildings": 0, "road_km": 0}},
+            ),
+            "more buildings",
+        ),
+    ],
+)
+def test_a_risk_map_without_a_fair_test_is_refused(change, says):
+    risk = copy.deepcopy(RISK)
+    change(risk)
+    assert any(says in problem for problem in checker.check_risk(risk))
+
+
 def test_two_forecasts_for_one_day_are_refused():
     assert "twice" in checker.check_forecasts([FORECAST, FORECAST])[0]

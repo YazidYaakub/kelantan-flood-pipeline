@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from flood import forecast, learn
+from flood import forecast, learn, risk
 from flood.area import Area
 from flood.overture import RELEASE
 from flood.pipeline import summaries
@@ -25,6 +25,7 @@ def build(area: Area, out: Path) -> dict:
         "dataset": read(out / "training_dataset.json"),
         "forecasts": forecast.records(out),
         "learned": learn.log(out),
+        "risk": risk.record(out),
     }
     (out / "results.json").write_text(json.dumps(results, indent=1) + "\n")
     return results

@@ -11,6 +11,7 @@ dependencies = [
     "numpy>=2",
     "pandas>=3.1.2",
     "psycopg[binary]>=3.3.11",
+    "pyflwdir>=0.6.0",
     "pyspark==4.1.*",
     "rasterio==1.5.1",
     "scikit-learn>=1.10.0",

@@ -28,7 +28,7 @@ def check(results: dict) -> list[str]:
     if len({p["made_from"] for p in results["passes"]}) != len(days):
         problems.append("two passes claim to be made from the same images")
     problems += _dataset(results) + _learned(results["learned"])
-    return problems + check_forecasts(results["forecasts"])
+    return problems + check_forecasts(results["forecasts"]) + check_risk(results.get("risk"))
 
 
 def _pass(p: dict, results: dict) -> list[str]:
@@ -123,6 +123,34 @@ def _forecast(r: dict) -> list[str]:
         if its["day"] != str(date.fromisoformat(issue) + timedelta(int(lead))):
             problems.append(f"lead {lead} is for the wrong day")
         problems += _counts(its)
+    return problems
+
+
+def check_risk(risk: dict | None) -> list[str]:
+    """The flood risk map must come with a fair test, and be shown only if it passed."""
+    if not risk:
+        return []
+    if not risk["tests"]:
+        return ["the risk map was never tested"]
+    problems = []
+    for test in risk["tests"]:
+        if seen := set(test["learned_from"]) & set(test["monsoons"]):
+            problems.append(f"the risk map was tested on {sorted(seen)}, which it learned from")
+        ranking, caught = test["marks"]["ranking"], test["marks"]["caught"]
+        passed = ranking["got"] > ranking["needed"] and caught["got"] >= caught["needed"]
+        if test["passed"] != passed:
+            problems.append("the risk map's test does not follow from its marks")
+    if risk["shown"] and not risk["tests"][-1]["passed"]:
+        problems.append("the risk map is shown although it failed its test")
+    ground = risk["hectares"]["checked"]
+    for level, share in {"high": 0.1, "moderate": 0.2}.items():
+        if abs(ground[level] / sum(ground.values()) - share) > 0.01:
+            problems.append(f"{level} risk is not {share:.0%} of the checked ground")
+    for level, its in risk["stands"].items():
+        for part in its.values():
+            problems += [f"{level} risk: {problem}" for problem in _counts(part)]
+        if its["checked"]["recount"]["buildings"] > its["all"]["recount"]["buildings"]:
+            problems.append(f"{level} risk: more buildings on checked ground than on all")
     return problems
 
 

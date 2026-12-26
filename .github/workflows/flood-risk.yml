@@ -1,0 +1,65 @@
+name: Flood risk map
+
+# Once a year, by hand, after a monsoon has ended in March. First the present map is tested on the
+# monsoon it has not seen. Then a new one learns from that monsoon too.
+on:
+  workflow_dispatch:
+    inputs:
+      rehearse:
+        description: Make the map even if there is nothing new, and publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-results
+  cancel-in-progress: false
+
+env:
+  MONSOON: "2026" # as in the daily run
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  make:
+    name: Test the old map and make a new one
+    if: github.ref == 'refs/heads/main' || inputs.rehearse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: write # to update the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: What earlier runs saved
+        run: |
+          .github/restore.sh out/kelantan
+          rm out/kelantan/land/{height,slope,above_river,above_surroundings}.tif # not used here
+          mkdir saved
+          gh release download live --dir saved --pattern "monsoon-*.tar.gz" --pattern risk-next-year.tar
+          tar -C out/kelantan -xf saved/risk-next-year.tar
+          for f in saved/monsoon-*.tar.gz; do tar -C out/kelantan --wildcards -xzf "$f" "flood_map/*"; rm "$f"; done
+          make db
+          df -h .
+      - name: Test the present map on what it has not seen
+        id: test
+        run: echo "tested=$(uv run python -m flood risk-test kelantan)" | tee -a "$GITHUB_OUTPUT"
+      - name: Make the new map
+        if: inputs.rehearse || steps.test.outputs.tested != 'made: []'
+        run: /usr/bin/time -v uv run python -m flood risk kelantan
+      - run: uv run python -m flood finish kelantan
+      - run: uv run python -m flood page kelantan
+      - name: Publish
+        if: ${{ !inputs.rehearse && steps.test.outputs.tested != 'made: []' }}
+        run: |
+          .github/publish.sh out/kelantan
+          .github/publish-risk.sh out/kelantan
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: risk
+          path: |
+            out/kelantan/risk/*.json
+            out/kelantan/risk/levels.tif
+            site/data
