@@ -5,9 +5,12 @@ The results shown on the [web page](https://yazidyaakub.github.io/kelantan-flood
 - `training_dataset.parquet`: a sample of 10-metre cells from every full satellite pass of the monsoons from 2017 (November to March), as GeoParquet. Each cell has three rows, with what was known 1, 2 and 3 days before the pass. The columns are explained below.
 - `training_dataset.json`: its version, the number of rows of each monsoon, and which flood maps it was made from.
 - `monsoon-2017.tar.gz` and so on: for each pass of that monsoon, the flood map as a Cloud Optimized GeoTIFF (0 dry, 1 flooded, 2 permanent water, 255 unknown), and the flood outlines, buildings and roads within 20 metres of the water as GeoParquet.
+- `flood-risk-map.tif`: which places are likely to be under water when a very wet week comes, as a Cloud Optimized GeoTIFF: 1 low, 2 moderate, 3 high, and where trees or buildings hide the ground, 12 and 13 for an estimate of moderate and high, and 10 for not known, which does not mean safe. Experimental, and not official.
+- `flood-risk-by-district.csv`: buildings and road within 20 metres of high, or of high or moderate, risk. `checked` counts only ground that radar can check.
+- `flood-risk-training-rows.parquet`: what that map learned from.
 - `results.json`: all the counts and scores.
 
-`state.tar.gz` (which holds the models), `history.tar`, `samples.tar`, the `land-` files (height, slope, rivers and land cover), `largest.tar.gz`, `rain.tar.gz` and `page-data.tar.gz` are what the next daily run starts from.
+`state.tar.gz` (which holds the models), `history.tar`, `samples.tar`, the `land-` files (height, slope, rivers and land cover), `largest.tar.gz`, `rain.tar.gz`, `risk.tar.gz` and `page-data.tar.gz` are what the next daily run starts from. `risk-next-year.tar` is for testing the flood risk map on the next monsoon.
 
 **Columns of the training dataset**
 
@@ -28,4 +31,4 @@ The results shown on the [web page](https://yazidyaakub.github.io/kelantan-flood
 
 **Licences.** The flood maps are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Everything else uses OpenStreetMap data, so it is under the [ODbL](https://opendatacommons.org/licenses/odbl/): share it with credit, and share what you build from it under the same licence.
 
-**Credits.** Contains modified Copernicus Sentinel data 2017 to 2026. © OpenStreetMap contributors, Overture Maps Foundation and others. © ESA WorldCover project 2021. CHIRPS v3: Climate Hazards Center, UC Santa Barbara. Forecast rain and backup rain: ECMWF through [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. EC JRC/Google. Copernicus GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA.
+**Credits.** Contains modified Copernicus Sentinel data 2017 to 2026. © OpenStreetMap contributors, Overture Maps Foundation and others. © ESA WorldCover project 2021. Bare ground heights: GEDTM30, Ho and Hengl, OpenLandMap, CC BY 4.0. CHIRPS v3: Climate Hazards Center, UC Santa Barbara. Forecast rain and backup rain: ECMWF through [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. EC JRC/Google. Copernicus GLO-30: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under Copernicus by the European Union and ESA.

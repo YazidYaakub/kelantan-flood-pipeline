@@ -32,6 +32,12 @@ else
   tar -C data/overture -xf "$saved/overture-kelantan.tar"
 fi
 
+# The flood risk map is made once a year, and only carried along to the page here.
+if gh release view live --json assets --jq '.assets[].name' | grep -qx risk.tar.gz; then
+  gh release download live --dir "$saved" --pattern risk.tar.gz
+  tar -C "$out" -xzf "$saved/risk.tar.gz"
+fi
+
 have=$(gh release view "forecasts-$monsoon" --json assets --jq '.assets[].name' 2> /dev/null || true)
 fetch() { # one Forecast, with its pictures
   if [ -f "$out/forecasts/$1/chance-1.tif" ]; then return; fi

@@ -111,6 +111,7 @@ function start(run) {
   $("all").hidden = false;
   today(run, names, () => view, drawn);
   record(run);
+  risk(run, () => view, drawn);
   replay(run, passes, all, names, () => view, drawn);
   models(run);
   rest(run, all);
@@ -193,6 +194,51 @@ function record(run) {
       ? `Made ${f.lead === 1 ? "the day" : `${f.lead} days`} before. ${result}`
       : `This is not a real forecast. It shows what a model that knew only the monsoons before 2026 would have said the day before the largest flood of 2026 so far. ${result}`;
   }
+}
+
+const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : `${names[0]}`);
+function risk(run, view, drawn) {
+  const r = run.risk;
+  if (!r || !r.tests.length) return;
+  const test = r.tests.at(-1), rules = ["where it flooded before", "lower land floods first", "where other very wet weeks flooded"];
+  $("risk-test").hidden = false;
+  const upper = (its) => its.caught.high + its.caught.moderate, part = test.ground.high + test.ground.moderate;
+  $("risk-says").textContent = `${r.shown ? "" : "A flood risk map was made too, but it failed its test, so it is not shown. "}The model learned from the monsoons of ${listed(test.learned_from)} and was then tested once on ${listed(test.monsoons)}, which it had never seen: ${test.passes.length} satellite passes, each after a very wet week. The pass marks were set before the test. High and moderate risk had to hold at least ${share(test.marks.caught.needed)} of the flooded area, on ${share(part)} of the ground: they held ${share(upper(test))}. And the map had to rank places better than the rule "lower land floods first": it scored ${score2(test.ranking.map)}, the rule ${score2(test.marks.ranking.needed)}.`;
+  const rows = [...Object.keys(r.tested).filter((n) => !rules.includes(n)), "lower land floods first", "where it flooded before"].sort((a, b) => r.tested[a] - r.tested[b]);
+  for (const name of rows) {
+    const mine = name === r.chosen, tr = add($("risk-scores").tBodies[0], "tr", mine ? { class: "chosen" } : {});
+    add(tr, "td", {}, `${rules.includes(name) ? "Rule: " : ""}${called(name)}${mine ? ", chosen" : ""}`);
+    add(tr, "td", { class: "n" }, score2(r.tested[name]));
+    add(tr, "td", { class: "n" }, score2(mine ? test.ranking.map : test.ranking[name]));
+  }
+  $("risk-note").textContent = `The ranking score says how well the places that flooded are at the top of the list, and 1 is perfect. "While choosing" leaves out one monsoon at a time. ${Object.entries(test.by_monsoon).map(([m, its]) => `In ${m} the map scored ${score2(its.ranking.map)} and held ${share(upper(its))} of the flooded area.`).join(" ")} Counting only water that Copernicus also calls flood, it scored ${score2(test.confirmed.ranking.map)}, the rule ${score2(test.confirmed.ranking["lower land floods first"])}.`;
+  $("risk-honest").textContent = `On ground that radar can check, simply looking at where it flooded before does better than the model (${score2(test.ranking["where it flooded before"])}). Beating that rule was the first pass mark. It was changed when the model lost to it while choosing, before the final test. The model is kept because it also gives an estimate where trees and buildings hide past floods. Those estimates cannot be checked.`;
+  if (!r.shown) return;
+
+  $("risk").hidden = false;
+  const all = r.stands.at_least_moderate, high = r.stands.high, sum = (part, k) => Object.values(part.districts).reduce((a, d) => a + d[k], 0);
+  counters($("risk-counts"), [
+    ["Buildings at high risk", whole.format(sum(high.all, "buildings"))],
+    ["At high or moderate risk", whole.format(sum(all.all, "buildings"))],
+    ["Hectares at high risk", whole.format(r.hectares.checked.high + r.hectares.unchecked.high)],
+    ["Road at high or moderate risk", `${whole.format(sum(all.all, "road_km"))} km`],
+  ]);
+  const names = Object.keys(all.all.districts).sort((a, b) => all.all.districts[b].buildings - all.all.districts[a].buildings);
+  bars($("risk-districts"), names.slice(0, 7), (d) => all.all.districts[d].buildings, all.all.districts[names[0]].buildings);
+  $("risk-counted").textContent = `Within 20 metres of such ground. Only ${whole.format(sum(all.checked, "buildings"))} of these ${whole.format(sum(all.all, "buildings"))} are near ground that radar can check. The rest is an estimate, and buildings elsewhere can flood too.`;
+  $("risk-rice").textContent = `${share(r.hectares.high_on_rice_land / r.hectares.checked.high)} of the high risk ground that radar can check is cropland, mostly rice. These fields do flood, but farmers also fill them, so their risk may be rated too high. High is the riskiest 10% of the ground that radar can check, moderate the next 20%.`;
+  for (const n of names) {
+    const tr = add($("risk-table").tBodies[0], "tr");
+    add(tr, "td", {}, n);
+    for (const v of [high.all, high.checked, all.all, all.checked]) add(tr, "td", { class: "n" }, whole.format(v.districts[n].buildings));
+    add(tr, "td", { class: "n" }, whole.format(all.all.districts[n].road_km));
+  }
+  $("show-fields").addEventListener("change", (e) => { $("fields").hidden = $("fields-key").hidden = !e.target.checked; });
+  drawn.push(() => {
+    ground($("risk-map"), run, view());
+    $("levels").src = `data/${view()}/risk.webp`;
+    $("fields").src = `data/${view()}/fields.webp`;
+  });
 }
 
 function replay(run, passes, all, names, view, drawn) {
