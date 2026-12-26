@@ -12,18 +12,6 @@ release() { # name, title, notes
   gh release view "$1" > /dev/null 2>&1 || gh release create "$1" --prerelease --title "$2" --notes "$3"
 }
 
-# A Forecast is uploaded once, before anything else. An upload never replaces an older one.
-release "forecasts-$monsoon" "Forecasts of the $monsoon monsoon" \
-  "One file for each day, saved before the flood came or not. None is ever replaced."
-saved=$(gh release view "forecasts-$monsoon" --json assets --jq '.assets[].name')
-for folder in "$out"/forecasts/*/; do
-  day=$(basename "$folder")
-  if [ -f "$folder/chance-1.tif" ] && ! grep -qx "$day.tar.gz" <<< "$saved"; then
-    tar -C "$out/forecasts" -czf "/tmp/$day.tar.gz" "$day"
-    gh release upload "forecasts-$monsoon" "/tmp/$day.tar.gz"
-  fi
-done
-
 packed=$(mktemp -d)
 cp "$out"/results.json "$packed"
 tar -C site -czf "$packed/page-data.tar.gz" data
@@ -44,7 +32,11 @@ if [ "$how" = full ] || [ -n "${NEW_PASS:-}" ]; then
   done
 fi
 if [ "$how" = full ]; then
-  tar -C "$out" -cf "$packed/ground.tar" land history counts
+  tar -C "$out" -cf "$packed/history.tar" history counts
+  for f in "$out"/land/*.tif; do # one by one, as together they are too big for GitHub
+    name=$(basename "$f" .tif)
+    tar -C "$out" -cf "$packed/land-$name.tar" "land/$name.tif"
+  done
   # The largest flood of each earlier Monsoon, for the Replay.
   (cd "$out" && python3 -c "
 import json
@@ -56,6 +48,23 @@ for p in r['passes']:
 print('\n'.join(f'flood_map/{p[\"day\"]}.tif' for p in best.values()))" | tar -czf "$packed/largest.tar.gz" -T -)
 fi
 ls -lh "$packed"
+big=$(find "$packed" -size +2000M)
+if [ -n "$big" ]; then
+  echo "GitHub takes files up to 2 GB: $big"
+  exit 1
+fi
+
+# A Forecast is uploaded once, before the results. An upload never replaces an older one.
+release "forecasts-$monsoon" "Forecasts of the $monsoon monsoon" \
+  "One file for each day, saved before the flood came or not. None is ever replaced."
+saved=$(gh release view "forecasts-$monsoon" --json assets --jq '.assets[].name')
+for folder in "$out"/forecasts/*/; do
+  day=$(basename "$folder")
+  if [ -f "$folder/chance-1.tif" ] && ! grep -qx "$day.tar.gz" <<< "$saved"; then
+    tar -C "$out/forecasts" -czf "/tmp/$day.tar.gz" "$day"
+    gh release upload "forecasts-$monsoon" "/tmp/$day.tar.gz"
+  fi
+done
 
 release live "Latest results" "$(cat .github/dataset-notes.md)"
 gh release edit live --notes-file .github/dataset-notes.md > /dev/null
