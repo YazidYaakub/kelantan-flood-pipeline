@@ -158,3 +158,8 @@ th { color: var(--soft); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .districts i { transition: none; } }
 @media (max-width: 350px) { .node span { min-height: 5.4em; } }
 .see { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+
+.back { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; margin: -.75rem 0 .5rem; font-size: .95rem; text-decoration: none; }
+.back svg { width: 1rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+.back:hover svg { transform: translateX(-3px); }
+@media (prefers-reduced-motion: reduce) { .back svg { transition: none; } }
