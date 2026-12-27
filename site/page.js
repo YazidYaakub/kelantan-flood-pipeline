@@ -116,6 +116,8 @@ function start(run) {
   models(run);
   rest(run, all);
   look(view);
+  // The parts of the page were hidden until now, so a link to one of them has to be followed again.
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
   let width = innerWidth;
   addEventListener("resize", () => { if (innerWidth !== width) { width = innerWidth; drawn.forEach((draw) => draw()); } });
 }
@@ -125,7 +127,7 @@ function today(run, names, view, drawn) {
   if (!made) {
     $("target").textContent = "No forecast has been saved yet";
     $("leads").hidden = $("likely").hidden = true;
-    $("today").querySelectorAll("h3").forEach((h) => { h.hidden = true; });
+    $("today").querySelectorAll("h4:not(#target)").forEach((h) => { h.hidden = true; });
     drawn.push(() => ground($("today"), run, view()));
     return;
   }
@@ -203,7 +205,9 @@ function risk(run, view, drawn) {
   const test = r.tests.at(-1), rules = ["where it flooded before", "lower land floods first", "where other very wet weeks flooded"];
   $("risk-test").hidden = false;
   const upper = (its) => its.caught.high + its.caught.moderate, part = test.ground.high + test.ground.moderate;
-  $("risk-says").textContent = `${r.shown ? "" : "A flood risk map was made too, but it failed its test, so it is not shown. "}The model learned from the monsoons of ${listed(test.learned_from)} and was then tested once on ${listed(test.monsoons)}, which it had never seen: ${test.passes.length} satellite passes, each after a very wet week. The pass marks were set before the test. High and moderate risk had to hold at least ${share(test.marks.caught.needed)} of the flooded area, on ${share(part)} of the ground that radar can check: they held ${share(upper(test))}. And the map had to rank places better than the rule "lower land floods first": it scored ${score2(test.ranking.map)}, the rule ${score2(test.marks.ranking.needed)}.`;
+  const before = test.ranking["where it flooded before"];
+  $("risk-result").textContent = `${r.shown ? "" : "A flood risk map was made too, but it failed its test, so it is not shown. "}Tested on monsoons it had never seen, high and moderate risk held ${share(upper(test))} of the flooded area. At least ${share(test.marks.caught.needed)} was needed.${before > test.ranking.map ? ` But where radar has a record, a simple rule still does better: "where it flooded before" ranks places at ${score2(before)}, the map at ${score2(test.ranking.map)}.` : ""}`;
+  $("risk-says").textContent = `The model learned from the monsoons of ${listed(test.learned_from)} and was then tested once on ${listed(test.monsoons)}, which it had never seen: ${test.passes.length} satellite passes, each after a very wet week. The pass marks were set before the test. High and moderate risk had to hold at least ${share(test.marks.caught.needed)} of the flooded area, on ${share(part)} of the ground that radar can check: they held ${share(upper(test))}. And the map had to rank places better than the rule "lower land floods first": it scored ${score2(test.ranking.map)}, the rule ${score2(test.marks.ranking.needed)}.`;
   const rows = [...Object.keys(r.tested).filter((n) => !rules.includes(n)), "lower land floods first", "where it flooded before"].sort((a, b) => r.tested[a] - r.tested[b]);
   for (const name of rows) {
     const mine = name === r.chosen, tr = add($("risk-scores").tBodies[0], "tr", mine ? { class: "chosen" } : {});
@@ -212,7 +216,7 @@ function risk(run, view, drawn) {
     add(tr, "td", { class: "n" }, score2(mine ? test.ranking.map : test.ranking[name]));
   }
   $("risk-note").textContent = `The ranking score says how well the places that flooded are at the top of the list, and 1 is perfect. "While choosing" leaves out one monsoon at a time. ${Object.entries(test.by_monsoon).map(([m, its]) => `In ${m} the map scored ${score2(its.ranking.map)} and held ${share(upper(its))} of the flooded area.`).join(" ")} Counting only water that Copernicus also calls flood, it scored ${score2(test.confirmed.ranking.map)}, the rule ${score2(test.confirmed.ranking["lower land floods first"])}.`;
-  $("risk-honest").textContent = `On ground that radar can check, simply looking at where it flooded before does better than the model (${score2(test.ranking["where it flooded before"])}). Beating that rule was the first pass mark. It was changed when the model lost to it while choosing, before the final test. The model is kept because it also gives an estimate where trees and buildings hide past floods. Those estimates cannot be checked.`;
+  $("risk-honest").textContent = `Beating the rule "where it flooded before" was the first pass mark. It was changed when the model lost to it while choosing, before the final test. The model is kept because it also gives an estimate where trees and buildings hide past floods. Those estimates cannot be checked.`;
   if (!r.shown) return;
 
   $("risk").hidden = false;
@@ -251,11 +255,13 @@ function replay(run, passes, all, names, view, drawn) {
   let playing = false, clock = 0, drawnAt = -1, before = 0;
 
   counters($("headline"), [
-    ["satellite passes in ten monsoons", whole.format(all.length)],
+    ["satellite passes mapped", whole.format(all.length)],
     ["map cells judged and matched", many(all.reduce((a, p) => a + (p.hectares.flooded + p.hectares.dry) * 100, 0))],
-    [`hectares under water in the largest flood, ${longDay(run.peak)}`, whole.format(all.find((p) => p.day === run.peak).flooded)],
-    ["buildings reached that day", whole.format(all.find((p) => p.day === run.peak).buildings)],
+    ["data sources", whole.format(document.querySelectorAll("#sources td:first-child").length)],
+    [`monsoons, ${years[0]} to ${latest}`, whole.format(years.length)],
   ]);
+  const peak = all.find((p) => p.day === run.peak);
+  $("peak").textContent = `Watch each satellite pass go through the pipeline and appear on the map. The largest flood, on ${longDay(run.peak)}, covered ${whole.format(peak.flooded)} hectares and reached ${whole.format(peak.buildings)} buildings.`;
 
   function show() {
     const box = $("replay").querySelector(".picture");
@@ -340,7 +346,7 @@ function replay(run, passes, all, names, view, drawn) {
     const says = {
       radar: `${p.images} from this pass, ${p.dry_images} from the dry season`,
       rain: "30 days before, 3 days ahead",
-      ground: "Height, land cover, rivers",
+      ground: "Height, land, water, roads",
       map: `${whole.format(p.flooded)} ha flooded, in ${spent(p.seconds.map)}`,
       reached: `${whole.format(p.buildings)} buildings, ${whole.format(p.km)} km of road`,
       sedona: `${many((p.hectares.flooded + p.hectares.dry) * 100)} cells`,
@@ -367,7 +373,8 @@ function replay(run, passes, all, names, view, drawn) {
       add(svg, "rect", { class: "base", x, y: base, width: w, height: 1 });
       add(svg, "rect", { class: "bar", x, y: base - h, width: w, height: h, rx: Math.min(3, h / 2) });
       if (slot > 52) add(svg, "text", { x: x + w / 2, y: base + 17, "text-anchor": "middle" }, shortDay(p.day).slice(0, -5));
-      if (i === 0 || p.monsoon !== passes[i - 1].monsoon) add(svg, "text", { class: "year", x, y: H - 4 }, p.monsoon === years.at(-1) ? `${p.monsoon} so far` : p.monsoon);
+      const year = slot < 40 ? `'${String(p.monsoon).slice(-2)}` : p.monsoon; // narrow bars have no room for four digits
+      if (i === 0 || p.monsoon !== passes[i - 1].monsoon) add(svg, "text", { class: "year", x, y: H - 4 }, p.monsoon === years.at(-1) ? `${year} so far` : year);
     });
     markBar();
   }

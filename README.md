@@ -1,4 +1,4 @@
-# Kelantan flood forecast pipeline
+# Kelantan flood data pipeline
 
 [![CI](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/ci.yml)
 [![Daily run](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/daily-check.yml/badge.svg?branch=main)](https://github.com/YazidYaakub/kelantan-flood-pipeline/actions/workflows/daily-check.yml)
@@ -47,8 +47,10 @@ As of the satellite pass on 20 December 2026. The [web page](https://yazidyaakub
 ```mermaid
 flowchart TB
   radar[Radar images<br>Sentinel-1]
-  ground[Ground<br>height, land cover, water,<br>buildings, roads, rivers]
-  rain[Rain<br>fallen, and forecast by ECMWF]
+  rain[Rain, fallen and forecast<br>CHIRPS, ECMWF through Open-Meteo]
+  ground[Height, land cover, water<br>Copernicus GLO-30, GEDTM30,<br>ESA WorldCover, JRC]
+  places[Buildings, roads, rivers, districts<br>Overture Maps]
+  official[Official flood maps<br>Copernicus GFM]
 
   subgraph de [Data engineering]
     maps[Flood map per pass<br>rasterio, GeoTIFF]
@@ -69,7 +71,7 @@ flowchart TB
 
   radar e1@--> maps
   ground e2@--> maps
-  ground e3@--> reached
+  places e3@--> reached
   ground e4@--> cells
   rain e5@--> cells
   maps e6@--> reached
@@ -84,6 +86,8 @@ flowchart TB
   forecast e15@--> checker
   score e16@--> checker
   reached e17@--> checker
+  places e19@--> cells
+  official e20@-->|compared with| maps
   checker e18@-->|passes| live
 
   e1@{ animation: fast }
@@ -104,6 +108,8 @@ flowchart TB
   e16@{ animation: fast }
   e17@{ animation: fast }
   e18@{ animation: fast }
+  e19@{ animation: fast }
+  e20@{ animation: fast }
 
   classDef blue stroke:#257de0,stroke-width:2px
   classDef orange stroke:#d98a1f,stroke-width:2px

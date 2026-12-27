@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Kelantan flood forecast</title>
-<meta name="description" content="A daily flood forecast for Kelantan, Malaysia, made from satellite radar, rain and the shape of the land, and checked against every new satellite pass.">
+<title>Kelantan flood data pipeline</title>
+<meta name="description" content="A geospatial data pipeline that turns nine sources of satellite, rain and map data into flood maps of Kelantan, Malaysia, and a flood forecast, every day.">
 <link rel="canonical" href="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Kelantan flood forecast">
-<meta property="og:description" content="A daily flood forecast for Kelantan, Malaysia, made from satellite radar, rain and the shape of the land, and checked against every new satellite pass.">
+<meta property="og:title" content="Kelantan flood data pipeline">
+<meta property="og:description" content="A geospatial data pipeline that turns nine sources of satellite, rain and map data into flood maps of Kelantan, Malaysia, and a flood forecast, every day.">
 <meta property="og:url" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/">
 <meta property="og:image" content="https://yazidyaakub.github.io/kelantan-flood-pipeline/preview.png">
 <meta property="og:image:width" content="1200">
@@ -21,89 +21,14 @@
 <body>
 <main>
   <header>
-    <h1>Kelantan flood forecast</h1>
-    <p class="lede">Where is Kelantan, Malaysia, likely to be under water in the next three days, and which buildings and roads would the water reach? This pipeline makes a forecast every day from satellite radar, rain and the shape of the land. Each new satellite pass shows how good it was.</p>
-    <p class="warn">This is an experiment, not a warning service. For warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
-    <p class="links"><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
+    <h1>Kelantan flood data pipeline</h1>
+    <p class="lede">Every day, this pipeline brings together satellite radar, rain and map data for Kelantan, Malaysia. It maps where the water was, counts the buildings and roads it reached, and matches every map cell with what was known in the days before. A model trained on the result forecasts where water is likely in the next three days.</p>
+    <p class="links"><a class="main" href="#today">See today's forecast</a><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline">Code and README on GitHub</a><a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/tag/live">Download the data</a></p>
     <p id="error" role="alert" hidden></p>
   </header>
 
   <div id="all" hidden>
-  <section id="today" class="split" aria-label="The latest forecast">
-    <div class="map">
-      <div class="picture"><img class="ground" alt=""><img id="chance" alt=""><svg class="borders" aria-hidden="true"></svg></div>
-      <ul class="key">
-        <li><i class="scale"></i>Chance of flooding, low to high</li>
-        <li><i class="seen"></i>Radar can judge the ground</li>
-        <li><i class="hidden-land"></i>Hidden by trees or buildings</li>
-      </ul>
-    </div>
-    <div class="side">
-      <div id="leads" class="choice" role="radiogroup" aria-label="How far ahead"></div>
-      <h2 id="target"></h2>
-      <p id="stale" class="warn" hidden></p>
-      <dl id="likely" class="counters"></dl>
-      <h3>Buildings likely to be reached, by district</h3>
-      <ol id="likely-districts" class="districts"></ol>
-      <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
-      <p id="made" class="note"></p>
-    </div>
-  </section>
-
-  <section id="record">
-    <h2>How good are the forecasts?</h2>
-    <p id="record-says"></p>
-    <div class="scroll" id="record-table" hidden><table><thead><tr><th>Day</th><th>Made</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Hit score</th><th class="n">Hit score of the simple rule</th><th class="n">Buildings, forecast and reached</th></tr></thead><tbody></tbody></table></div>
-    <p id="record-note" class="note" hidden>The hit score goes from 0 to 1 and counts both missed floods and false alarms. The simple rule says that everything stays as it was on the last pass. Buildings are those within 20 metres of water. The forecast leaves out ground under trees and between houses, where radar sometimes does see a flood, so its count is often too low. Choose a day to see its maps.</p>
-    <h3 id="pair-title"></h3>
-    <p id="pair-says"></p>
-    <div class="pair">
-      <figure><div class="picture"><img class="ground" alt=""><img id="said" alt="Map of the forecast"></div><figcaption><b>The forecast.</b> Brighter means more likely.</figcaption></figure>
-      <figure><div class="picture"><img class="ground" alt=""><img id="saw" alt="Map of the flood water radar saw"></div><figcaption><b>What radar saw</b> that day.</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="risk" hidden>
-    <h2>Flood risk map (experimental)</h2>
-    <p>Which places are likely to be under water <strong>when a very wet week comes</strong>, with at least 150 mm of rain over the state? This map gives places, not dates. It is not official and not a reason to feel safe: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
-    <div class="split" id="risk-map">
-      <div class="map">
-        <div class="picture"><img class="ground" alt=""><img id="fields" class="over" alt="" hidden><img id="levels" class="over" alt="Map of flood risk"><svg class="borders" aria-hidden="true"></svg></div>
-        <ul class="key">
-          <li><i class="high"></i>High risk <i class="high faint"></i>estimate</li>
-          <li><i class="moderate"></i>Moderate risk <i class="moderate faint"></i>estimate</li>
-          <li><i class="seen"></i>Low risk, where radar can check</li>
-          <li><i class="hidden-land"></i>Not known: hidden by trees or buildings</li>
-          <li id="fields-key" hidden><i class="fields"></i>Rice fields and other crops</li>
-        </ul>
-      </div>
-      <div class="side">
-        <dl id="risk-counts" class="counters"></dl>
-        <h3>Buildings at high or moderate risk, by district</h3>
-        <ol id="risk-districts" class="districts"></ol>
-        <p id="risk-counted" class="note"></p>
-        <div class="controls">
-          <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
-          <label class="tick"><input id="show-fields" type="checkbox"> Mark rice fields and other crops</label>
-        </div>
-        <p id="risk-rice" class="note"></p>
-        <p class="note">Download: <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-map.tif">the map</a> (GeoTIFF), <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-by-district.csv">the counts</a> (CSV).</p>
-      </div>
-    </div>
-    <details>
-      <summary>Every district</summary>
-      <p><strong>A low number does not mean safe.</strong> Kuala Krai, Jeli and Gua Musang are mostly forest, where radar sees almost nothing, so nearly all of their ground is "not known".</p>
-      <div class="scroll"><table id="risk-table"><thead><tr><th>District</th><th class="n">Buildings, high</th><th class="n">On checked ground</th><th class="n">Buildings, high or moderate</th><th class="n">On checked ground</th><th class="n">Road, high or moderate (km)</th></tr></thead><tbody></tbody></table></div>
-    </details>
-  </section>
-
-  <section id="risk-test" hidden>
-    <h3>How was the risk map tested?</h3>
-    <p id="risk-says"></p>
-    <div class="scroll"><table id="risk-scores"><thead><tr><th>Ranking score</th><th class="n">While choosing</th><th class="n">Final test</th></tr></thead><tbody></tbody></table></div>
-    <p id="risk-note" class="note"></p>
-    <p id="risk-honest"></p>
-  </section>
+  <dl id="headline"></dl>
 
   <section id="replay" aria-label="Replay of the pipeline and its flood maps">
     <h2>How the pipeline works</h2>
@@ -111,14 +36,13 @@
       <div class="de"><dt>Data engineering</dt><dd>Most of the project. It turns every full satellite pass into a flood map, counts the buildings and roads the water reached, and matches each map cell with what was known 1, 2 and 3 days before: height, rivers, past floods, the last pass, rain, and the rain that was forecast.</dd></div>
       <div class="ml"><dt>Machine learning</dt><dd>A model learns from every monsoon since 2018 and makes a forecast every day. When a pass arrives, the saved forecasts are scored and a new model is trained. It replaces the old one only if it does better.</dd></div>
     </dl>
-    <dl id="headline"></dl>
     <div id="flow" role="img" aria-label="Radar images become a flood map, and PostGIS and DuckDB count what the water reached. Apache Sedona on Spark matches each cell with the ground and the rain, which makes the training dataset. A model is trained on it, kept only if it is better, and makes the forecast. A checker decides whether everything is published on this page.">
       <div class="part de"><b>Data engineering</b></div>
       <div class="part ml"><b>Machine learning</b></div>
       <svg id="arrows" aria-hidden="true"></svg>
       <div class="node" data-n="radar"><b>Radar images</b><i>Sentinel-1</i><span></span></div>
       <div class="node" data-n="rain"><b>Rain, fallen and forecast</b><i>CHIRPS, ECMWF</i><span></span></div>
-      <div class="node" data-n="ground"><b>Ground</b><i>Copernicus DEM, WorldCover, Overture</i><span></span></div>
+      <div class="node" data-n="ground"><b>Ground</b><i>Copernicus DEM, WorldCover, JRC, Overture</i><span></span></div>
       <div class="node" data-n="map"><b>Flood map</b><i>rasterio, GeoTIFF</i><span></span></div>
       <div class="node" data-n="reached"><b>What it reached</b><i>PostGIS, checked by DuckDB</i><span></span></div>
       <div class="node" data-n="sedona"><b>Match every cell</b><i>Apache Sedona on Spark</i><span></span></div>
@@ -130,6 +54,7 @@
       <div class="node ml" data-n="forecast"><b>Forecast</b><i>1, 2 and 3 days ahead</i><span></span></div>
       <p class="note" data-n="runner">Dagster runs these steps every day on GitHub's machines. On a day without a new pass, only the rain and the forecast are new.</p>
     </div>
+    <p id="peak"></p>
     <div class="split">
       <div class="map">
         <div class="picture"><div id="frames"></div><svg class="borders" aria-hidden="true"></svg></div>
@@ -158,8 +83,102 @@
     <p class="note">Each bar is one satellite pass, as tall as the area flooded that day: the largest flood of each earlier monsoon, then every pass of the latest one. Drag across them to pick a date. <span id="timing"></span></p>
   </section>
 
+  <section id="sources">
+    <h2>Nine data sources</h2>
+    <p>They come in different formats, at different scales and at different times. The pipeline puts them all on one grid of 10 by 10 metre cells.</p>
+    <table>
+      <thead><tr><th>Source</th><th>Used for</th><th>New data</th></tr></thead>
+      <tbody>
+        <tr><th colspan="3" scope="rowgroup">Flood</th></tr>
+        <tr><td><a href="https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc">Sentinel-1</a></td><td>Radar images, to map the water</td><td>About every 6 days</td></tr>
+        <tr><td><a href="https://global-flood.emergency.copernicus.eu/">Copernicus GFM</a></td><td>Official flood maps, to check ours</td><td>With each radar image</td></tr>
+      </tbody>
+      <tbody>
+        <tr><th colspan="3" scope="rowgroup">Rain</th></tr>
+        <tr><td><a href="https://www.chc.ucsb.edu/data/chirps3">CHIRPS</a></td><td>Rain that fell</td><td>Daily figures, days to weeks late</td></tr>
+        <tr><td><a href="https://open-meteo.com/">ECMWF, through Open-Meteo</a></td><td>Rain that is forecast, and rain that fell until CHIRPS is out</td><td>Every day</td></tr>
+      </tbody>
+      <tbody>
+        <tr><th colspan="3" scope="rowgroup">Ground</th></tr>
+        <tr><td><a href="https://planetarycomputer.microsoft.com/dataset/cop-dem-glo-30">Copernicus GLO-30</a></td><td>Height and slope</td><td>Fixed</td></tr>
+        <tr><td><a href="https://doi.org/10.5281/zenodo.14900181">GEDTM30</a></td><td>Height without trees and roofs, for the flood risk map</td><td>Fixed</td></tr>
+        <tr><td><a href="https://esa-worldcover.org/">ESA WorldCover</a></td><td>Land cover, such as trees, fields and buildings</td><td>Fixed, 2021</td></tr>
+        <tr><td><a href="https://global-surface-water.appspot.com/">JRC Global Surface Water</a></td><td>Rivers, lakes and sea that are always there</td><td>Fixed</td></tr>
+      </tbody>
+      <tbody>
+        <tr><th colspan="3" scope="rowgroup">Places</th></tr>
+        <tr><td><a href="https://docs.overturemaps.org/">Overture Maps</a></td><td>Buildings, roads, rivers and districts</td><td>Fixed copy, December 2026</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="daily">
+    <h2>How it runs each day</h2>
+    <p><strong>Nothing is calculated when you open this page.</strong> It shows the results of the last daily run.</p>
+    <ol class="steps">
+      <li><b>Start.</b> Once a day, GitHub starts a new machine, which loads the results saved so far.</li>
+      <li><b>Look for new images.</b> Radar images are downloaded only if the satellite has passed again.</li>
+      <li><b>Process.</b> A new pass becomes a flood map and new rows in the dataset, and a new model is trained. The rain and the forecast are made new every day, with or without a pass.</li>
+      <li><b>Check.</b> If the checker finds a problem, nothing is published and this page keeps its last good results.</li>
+      <li><b>Save and clean up.</b> The results are saved as files on GitHub. The machine and the raw images are deleted.</li>
+    </ol>
+  </section>
+
+  <section id="checks">
+    <h2>How the data is checked</h2>
+    <p>Before anything is published, the checker looks for three things: PostGIS and DuckDB must count the same buildings and roads, the dataset must be made from the newest flood maps, and a forecast must not have used anything from its own day or later.</p>
+    <h3>Compared with the official map</h3>
+    <p>The Copernicus emergency service maps floods from the same images with its own methods. <span id="agrees"></span></p>
+    <details>
+      <summary>See every date</summary>
+      <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th><th class="n">Rain in the week before</th></tr></thead><tbody></tbody></table></div>
+      <p id="extra" class="note"></p>
+    </details>
+  </section>
+
+  <div id="ml">
+  <h2>Machine learning: what the data is used for</h2>
+  <p>Two questions: where will water be in the next three days, and which places are at risk when a very wet week comes?</p>
+  <section id="today">
+    <h3>Today's forecast</h3>
+    <p class="warn">This is an experiment, not a warning service. For warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
+    <div class="split">
+    <div class="map">
+      <div class="picture"><img class="ground" alt=""><img id="chance" alt=""><svg class="borders" aria-hidden="true"></svg></div>
+      <ul class="key">
+        <li><i class="scale"></i>Chance of flooding, low to high</li>
+        <li><i class="seen"></i>Radar can judge the ground</li>
+        <li><i class="hidden-land"></i>Hidden by trees or buildings</li>
+      </ul>
+    </div>
+    <div class="side">
+      <div id="leads" class="choice" role="radiogroup" aria-label="How far ahead"></div>
+      <h4 id="target" class="big"></h4>
+      <p id="stale" class="warn" hidden></p>
+      <dl id="likely" class="counters"></dl>
+      <h4>Buildings likely to be reached, by district</h4>
+      <ol id="likely-districts" class="districts"></ol>
+      <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
+      <p id="made" class="note"></p>
+    </div>
+    </div>
+  </section>
+
+  <section id="record">
+    <h3>How good are the forecasts?</h3>
+    <p id="record-says"></p>
+    <div class="scroll" id="record-table" hidden><table><thead><tr><th>Day</th><th>Made</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Hit score</th><th class="n">Hit score of the simple rule</th><th class="n">Buildings, forecast and reached</th></tr></thead><tbody></tbody></table></div>
+    <p id="record-note" class="note" hidden>The hit score goes from 0 to 1 and counts both missed floods and false alarms. The simple rule says that everything stays as it was on the last pass. Buildings are those within 20 metres of water. The forecast leaves out ground under trees and between houses, where radar sometimes does see a flood, so its count is often too low. Choose a day to see its maps.</p>
+    <h4 id="pair-title"></h4>
+    <p id="pair-says"></p>
+    <div class="pair">
+      <figure><div class="picture"><img class="ground" alt=""><img id="said" alt="Map of the forecast"></div><figcaption><b>The forecast.</b> Brighter means more likely.</figcaption></figure>
+      <figure><div class="picture"><img class="ground" alt=""><img id="saw" alt="Map of the flood water radar saw"></div><figcaption><b>What radar saw</b> that day.</figcaption></figure>
+    </div>
+  </section>
+
   <section id="models">
-    <h2>Does machine learning help?</h2>
+    <h3>Does machine learning help?</h3>
     <p id="models-says"></p>
     <div class="scroll"><table id="tested"><thead><tr><th>Tested on later monsoons</th><th class="n">Ranking score</th><th class="n">Flood found</th><th class="n">False alarms</th><th class="n">Ranking score in 2026</th></tr></thead><tbody></tbody></table></div>
     <p class="note" id="models-note"></p>
@@ -170,15 +189,51 @@
     <ul id="decisions"></ul>
   </section>
 
-  <section>
-    <h2>Compared with the official map</h2>
-    <p>The forecasts are scored against this pipeline's own flood maps, so those have to be right. The Copernicus emergency service maps floods from the same images with its own methods. <span id="agrees"></span></p>
+  <section id="risk" hidden>
+    <h3>Flood risk map (experimental)</h3>
+    <p>Which places are likely to be under water <strong>when a very wet week comes</strong>, with at least 150 mm of rain over the state? This map gives places, not dates. It is not official and not a reason to feel safe: for warnings, see <a href="https://publicinfobanjir.water.gov.my/">Public InfoBanjir</a>.</p>
+    <div class="split" id="risk-map">
+      <div class="map">
+        <div class="picture"><img class="ground" alt=""><img id="fields" class="over" alt="" hidden><img id="levels" class="over" alt="Map of flood risk"><svg class="borders" aria-hidden="true"></svg></div>
+        <ul class="key">
+          <li><i class="high"></i>High risk <i class="high faint"></i>estimate</li>
+          <li><i class="moderate"></i>Moderate risk <i class="moderate faint"></i>estimate</li>
+          <li><i class="seen"></i>Low risk, where radar can check</li>
+          <li><i class="hidden-land"></i>Not known: hidden by trees or buildings</li>
+          <li id="fields-key" hidden><i class="fields"></i>Rice fields and other crops</li>
+        </ul>
+      </div>
+      <div class="side">
+        <dl id="risk-counts" class="counters"></dl>
+        <h4>Buildings at high or moderate risk, by district</h4>
+        <ol id="risk-districts" class="districts"></ol>
+        <p id="risk-counted" class="note"></p>
+        <div class="controls">
+          <div class="choice views" role="radiogroup" aria-label="Part of the map"></div>
+          <label class="tick"><input id="show-fields" type="checkbox"> Mark rice fields and other crops</label>
+        </div>
+        <p id="risk-rice" class="note"></p>
+        <p class="note">Download: <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-map.tif">the map</a> (GeoTIFF), <a href="https://github.com/YazidYaakub/kelantan-flood-pipeline/releases/download/live/flood-risk-by-district.csv">the counts</a> (CSV).</p>
+      </div>
+    </div>
     <details>
-      <summary>See every date</summary>
-      <div class="scroll"><table id="official"><thead><tr><th>Date</th><th class="n">Copernicus (ha)</th><th class="n">Found</th><th class="n">Only here (ha)</th><th class="n">Rain in the week before</th></tr></thead><tbody></tbody></table></div>
-      <p id="extra" class="note"></p>
+      <summary>Every district</summary>
+      <p><strong>A low number does not mean safe.</strong> Kuala Krai, Jeli and Gua Musang are mostly forest, where radar sees almost nothing, so nearly all of their ground is "not known".</p>
+      <div class="scroll"><table id="risk-table"><thead><tr><th>District</th><th class="n">Buildings, high</th><th class="n">On checked ground</th><th class="n">Buildings, high or moderate</th><th class="n">On checked ground</th><th class="n">Road, high or moderate (km)</th></tr></thead><tbody></tbody></table></div>
     </details>
   </section>
+
+  <section id="risk-test" hidden>
+    <p id="risk-result"></p>
+    <details>
+      <summary>How was it tested?</summary>
+      <p id="risk-says"></p>
+      <div class="scroll"><table id="risk-scores"><thead><tr><th>Ranking score</th><th class="n">While choosing</th><th class="n">Final test</th></tr></thead><tbody></tbody></table></div>
+      <p id="risk-note" class="note"></p>
+      <p id="risk-honest"></p>
+    </details>
+  </section>
+  </div>
 
   <section>
     <h2>What this cannot do</h2>
